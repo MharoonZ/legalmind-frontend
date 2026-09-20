@@ -106,8 +106,8 @@ git checkout <your-branch>
 
 Sprint 1 question-and-evidence frontend is implemented with Next.js App Router,
 TypeScript, and Tailwind CSS. It includes a question form, loading and error states,
-supported/unsupported answers, and expandable citations. No PDF URL is provided
-by the API, so the UI displays the returned quotation and metadata without a PDF link.
+supported/unsupported answers, and expandable citations. Each returned citation
+shows its quotation, section, page, evidence ID, and available statute metadata.
 
 ### Run locally
 
@@ -126,7 +126,7 @@ Open http://localhost:3000. `NEXT_PUBLIC_API_BASE_URL` defaults to
 the frontend (rebuild for production). This value is public; never put secrets in
 `NEXT_PUBLIC_` variables. Local environment files are ignored by Git.
 
-Run the sibling backend on its `abdullah` branch using its README:
+Run the sibling backend on its latest `main` branch using its README:
 
 ```bash
 python -m venv .venv
@@ -136,26 +136,36 @@ python -m uvicorn app.main:app --reload
 ```
 
 Backend `CORS_ORIGINS` must include `http://localhost:3000`. If opening the frontend
-at `http://127.0.0.1:3000`, allow that origin too. A machine-level `DEBUG` value such
-as `release` is incompatible with the backend's boolean setting; in PowerShell run
-`$env:DEBUG = 'false'` before starting it. No backend logic or schema changes are
-needed for this frontend.
+at `http://127.0.0.1:3000`, allow that origin too. Set
+`$env:LEGALMIND_DEBUG = 'false'` in PowerShell before starting the backend if a
+machine-wide `DEBUG=release` value causes settings validation to fail. Its root `.env`
+must contain Abdullah's database and AI configuration, including `DATABASE_URL`
+and `OPENAI_API_KEY` (legacy alias: `LLM_API_KEY`). Never copy those secrets into
+the frontend. Database migrations, corpus imports, and embedding writes require
+coordination with the backend team; the frontend does not perform them.
 
-### API contract and sample-data limits
+### Updated AI API contract
 
 The frontend sends `POST /ask` with `{ "question": "..." }` (3–500 characters after
-trimming). It validates the actual response contract from backend
-`app/schemas/ask.py` on `abdullah` commit `ed39e34`:
+trimming, including at least one letter or number). It validates the response
+contract from backend `app/schemas/ask.py` on `main` commit `0930f4c`:
 
 - `supported: true`: `answer`, `quote`, and `evidence_id` are strings; `section`
   and `page` are integers. Clicking the citation reveals the quotation and metadata.
-- `supported: false`: `answer` is the refusal message and all four evidence fields
-  are `null`. The UI shows no citation.
+- The additive `citations` array contains every supporting passage. Its first
+  entry must match the four flat evidence fields. All entries are displayed;
+  `section_title`, `law_name`, and `jurisdiction` are shown when provided.
+- `supported: false`: `answer` is the refusal message, all four evidence fields
+  are `null`, and `citations` is empty. The UI shows no citation.
+- `503` means the corpus or model is unavailable, not that the question is
+  unsupported. The form offers a retry. Requests time out after 120 seconds to
+  allow for the backend's model timeout and retries.
 
-The current backend always returns the same supported fixture for valid requests.
-Page numbers and evidence IDs are placeholders. The unsupported state is tested
-with the backend's own unsupported fixture. Fixtures copied into `tests/fixtures`
-are test-only; the application never substitutes them for API responses.
+The updated backend performs retrieval and calls the configured AI provider.
+The client still accepts the older flat citation schema for compatibility.
+Fixtures in `tests/fixtures` are only for intercepted browser tests: `ask.json`
+contains the old sample, and `ai-ask.json` contains the updated backend's documented
+examples. The application never substitutes these for failed API responses.
 
 ### Checks
 
@@ -178,8 +188,11 @@ npm.cmd run test:e2e
 ```
 
 On macOS/Linux use `LEGALMIND_LIVE_API=1 npm run test:e2e`. Without this flag, the
-live tests are explicitly skipped. All other API responses are intercepted fixtures.
-These checks verify UI behavior and sample-data integration, **not legal accuracy**,
-retrieval quality, or the authenticity of citation page numbers.
+live tests are explicitly skipped. The live test makes one actual AI request in
+desktop Chromium and compares the page with that same response (AI wording may
+vary between requests). All other API responses are intercepted fixtures.
+These checks verify UI and integration behavior, **not legal accuracy** or
+retrieval quality. A live supported-answer test must fail if the API fails;
+fixture tests passing does not establish that the AI service is working.
 
 This software assists legal understanding; it is **not** a substitute for a licensed lawyer.

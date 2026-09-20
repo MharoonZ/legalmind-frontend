@@ -23,6 +23,11 @@ export default function Home() {
       input.current?.focus();
       return;
     }
+    if (!/[\p{L}\p{N}]/u.test(trimmed)) {
+      setError("Include letters or numbers in your question.");
+      input.current?.focus();
+      return;
+    }
     pending.current = true;
     setLoading(true);
     setSubmittedQuestion(trimmed);
@@ -36,7 +41,7 @@ export default function Home() {
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-5">
           <span className="text-xl font-bold tracking-tight">LegalMind<span className="text-emerald-700">.</span></span>
-          <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-600">Sprint 1 · Sample data</span>
+          <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-600">AI question & answer</span>
         </div>
       </header>
 
@@ -46,7 +51,7 @@ export default function Home() {
         <p className="mt-5 max-w-xl text-base leading-7 text-stone-600">Ask a question about the Contract Act and inspect the passage returned with the answer.</p>
 
         <aside className="mt-7 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950">
-          <strong>Sample-data demonstration.</strong> The backend currently returns a fixed sample answer. Page numbers and evidence IDs are placeholders. This does not verify legal accuracy and is not legal advice.
+          <strong>Check the evidence.</strong> AI answers can be incorrect. Read the returned quotations and check the source before relying on an answer. This is not legal advice.
         </aside>
 
         <section className="mt-8 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="question-label">
@@ -69,23 +74,24 @@ export default function Home() {
             {!loading && !result && <p className="mt-4 text-sm leading-6 text-stone-500">{error ? "No answer to show. Resolve the message above and try again." : "Your answer and any returned citation will appear here."}</p>}
             {result && <>
               <p className="mt-4 break-words text-xs leading-5 text-stone-500">Asked: {submittedQuestion}</p>
-              <p className="mt-4 text-xs font-bold tracking-wide text-emerald-800 uppercase">{result.supported ? "Sample answer" : "Answer not supported"}</p>
+              <p className="mt-4 text-xs font-bold tracking-wide text-emerald-800 uppercase">{result.supported ? "Answer with evidence" : "Answer not supported"}</p>
               <p className="mt-3 whitespace-pre-wrap break-words leading-7">{result.answer}</p>
               {!result.supported && <p className="mt-4 text-sm leading-6 text-stone-500">No supporting evidence was returned. Try a question within sections 1–30 of the Contract Act, 1872.</p>}
             </>}
           </div>
-          {result?.supported && <details className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
-            <summary className="text-sm font-semibold leading-6 text-emerald-950">Section {result.section} · Page {result.page} — View evidence</summary>
+          {result?.supported && (result.citations ?? [result]).map((citation, index) => <details key={`${citation.evidence_id}-${index}`} className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+            <summary className="text-sm font-semibold leading-6 text-emerald-950">Section {citation.section} · Page {citation.page} — View evidence</summary>
             <div className="mt-4 border-t border-emerald-200 pt-4">
               <h3 className="text-xs font-bold tracking-wide text-stone-500 uppercase">Returned quotation</h3>
-              <blockquote className="mt-3 whitespace-pre-wrap break-words border-l-2 border-emerald-700 pl-4 text-base leading-7">{result.quote}</blockquote>
+              <blockquote className="mt-3 whitespace-pre-wrap break-words border-l-2 border-emerald-700 pl-4 text-base leading-7">{citation.quote}</blockquote>
               <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-                <dt className="text-stone-500">Section</dt><dd>{result.section}</dd>
-                <dt className="text-stone-500">Page</dt><dd>{result.page}</dd>
-                <dt className="text-stone-500">Evidence ID</dt><dd className="break-all font-mono text-xs leading-5">{result.evidence_id}</dd>
+                <dt className="text-stone-500">Section</dt><dd>{citation.section}</dd>
+                <dt className="text-stone-500">Page</dt><dd>{citation.page}</dd>
+                <dt className="text-stone-500">Evidence ID</dt><dd className="break-all font-mono text-xs leading-5">{citation.evidence_id}</dd>
+                {"section_title" in citation && <><dt className="text-stone-500">Title</dt><dd className="break-words">{citation.section_title}</dd><dt className="text-stone-500">Law</dt><dd>{citation.law_name}</dd><dt className="text-stone-500">Jurisdiction</dt><dd>{citation.jurisdiction}</dd></>}
               </dl>
             </div>
-          </details>}
+          </details>)}
         </section>
         <footer className="mt-8 text-center text-xs leading-6 text-stone-500">LegalMind AI · Sprint 1 question and evidence prototype</footer>
       </main>

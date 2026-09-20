@@ -1,0 +1,33 @@
+{
+  "supported": {
+    "supported": true,
+    "answer": "An agreement becomes a contract when the parties consent freely, are competent to contract, and the agreement has lawful consideration and a lawful object, and is not expressly declared void.",
+    "quote": "All agreements are contracts if they are made by the free consent of parties competent to contract, for a lawful consideration and with a lawful object, and are not hereby expressly declared to be void.",
+    "section": 10,
+    "page": 14,
+    "evidence_id": "ev:23d0191582f0ea2eaaa28406a652082b22a8f191e051ffc670a46fb901e01ae2",
+    "citations": [
+      {
+        "evidence_id": "ev:23d0191582f0ea2eaaa28406a652082b22a8f191e051ffc670a46fb901e01ae2",
+        "section": 10,
+        "section_title": "What agreements are contracts",
+        "page": 14,
+        "quote": "All agreements are contracts if they are made by the free consent of parties competent to contract, for a lawful consideration and with a lawful object, and are not hereby expressly declared to be void.",
+        "law_name": "Contract Act, 1872",
+        "jurisdiction": "Pakistan",
+        "source_url": "https://pakistancode.gov.pk/"
+      }
+    ],
+    "meta": null
+  },
+  "unsupported": {
+    "supported": false,
+    "answer": "I can only answer questions that are supported by sections 1 to 30 of the Contract Act, 1872. I could not find support for this question in those sections.",
+    "quote": null,
+    "section": null,
+    "page": null,
+    "evidence_id": null,
+    "citations": [],
+    "meta": null
+  }
+}

@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Ask a question | LegalMind",
-  description: "LegalMind Sprint 1 question and evidence demonstration.",
+  description: "Ask LegalMind questions and inspect the returned legal evidence.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
