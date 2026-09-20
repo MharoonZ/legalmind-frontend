@@ -104,6 +104,82 @@ git checkout <your-branch>
 
 ## Status
 
-Project setup phase. Application scaffolding will be added next.
+Sprint 1 question-and-evidence frontend is implemented with Next.js App Router,
+TypeScript, and Tailwind CSS. It includes a question form, loading and error states,
+supported/unsupported answers, and expandable citations. No PDF URL is provided
+by the API, so the UI displays the returned quotation and metadata without a PDF link.
+
+### Run locally
+
+Requires Node.js 20.9 or newer (developed with Node.js 24 LTS).
+
+```bash
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+On Windows PowerShell, use `Copy-Item .env.example .env.local`. If PowerShell blocks
+npm scripts, use `npm.cmd` / `npx.cmd` instead of `npm` / `npx`.
+Open http://localhost:3000. `NEXT_PUBLIC_API_BASE_URL` defaults to
+`http://127.0.0.1:8000`; set it in `.env.local` to change the API address and restart
+the frontend (rebuild for production). This value is public; never put secrets in
+`NEXT_PUBLIC_` variables. Local environment files are ignored by Git.
+
+Run the sibling backend on its `abdullah` branch using its README:
+
+```bash
+python -m venv .venv
+# Activate .venv, install requirements-dev.txt, and privately configure .env.
+python -m pip install -r requirements-dev.txt
+python -m uvicorn app.main:app --reload
+```
+
+Backend `CORS_ORIGINS` must include `http://localhost:3000`. If opening the frontend
+at `http://127.0.0.1:3000`, allow that origin too. A machine-level `DEBUG` value such
+as `release` is incompatible with the backend's boolean setting; in PowerShell run
+`$env:DEBUG = 'false'` before starting it. No backend logic or schema changes are
+needed for this frontend.
+
+### API contract and sample-data limits
+
+The frontend sends `POST /ask` with `{ "question": "..." }` (3–500 characters after
+trimming). It validates the actual response contract from backend
+`app/schemas/ask.py` on `abdullah` commit `ed39e34`:
+
+- `supported: true`: `answer`, `quote`, and `evidence_id` are strings; `section`
+  and `page` are integers. Clicking the citation reveals the quotation and metadata.
+- `supported: false`: `answer` is the refusal message and all four evidence fields
+  are `null`. The UI shows no citation.
+
+The current backend always returns the same supported fixture for valid requests.
+Page numbers and evidence IDs are placeholders. The unsupported state is tested
+with the backend's own unsupported fixture. Fixtures copied into `tests/fixtures`
+are test-only; the application never substitutes them for API responses.
+
+### Checks
+
+```bash
+npm run lint
+npm run typecheck
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright starts the frontend and tests desktop and mobile Chromium. It covers
+request payloads, loading, input validation, evidence expansion, unsupported
+responses, malformed responses, HTTP/network errors, retries, and timeouts.
+With the backend running, include the real browser-to-API integration test:
+
+```powershell
+$env:LEGALMIND_LIVE_API = '1'
+npm.cmd run test:e2e
+```
+
+On macOS/Linux use `LEGALMIND_LIVE_API=1 npm run test:e2e`. Without this flag, the
+live tests are explicitly skipped. All other API responses are intercepted fixtures.
+These checks verify UI behavior and sample-data integration, **not legal accuracy**,
+retrieval quality, or the authenticity of citation page numbers.
 
 This software assists legal understanding; it is **not** a substitute for a licensed lawyer.
