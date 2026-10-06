@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 
 type LegalUpload = {
   jurisdiction_id: string;
@@ -180,7 +181,9 @@ export default function LegalIngestForm() {
             <h2 className="font-bold text-teal-950">{result.already_registered ? "PDF already registered" : "PDF registered successfully"}</h2>
             <p className="mt-2 text-sm text-teal-900">{result.canonical_title} · {result.edition_key} · {result.page_count} pages</p>
             <dl className="mt-4 grid gap-2 text-xs sm:grid-cols-[7rem_1fr]"><dt className="font-semibold">File ID</dt><dd className="break-all font-mono">{result.file_id}</dd><dt className="font-semibold">Job ID</dt><dd className="break-all font-mono">{result.job_id}</dd><dt className="font-semibold">Job status</dt><dd>{result.job_status}</dd><dt className="font-semibold">SHA-256</dt><dd className="break-all font-mono">{result.sha256}</dd></dl>
-            <p className="mt-4 text-xs text-teal-950">The extraction worker is not implemented yet; “queued” means the source and work request are safely registered.</p>
+            <p className="mt-4 text-xs text-teal-950">The page worker processes queued PDFs separately. Open the inspector to compare each original page with its extracted result.</p>
+            <Link href={`/admin/ingest/${result.file_id}`} className="mt-3 inline-block text-sm font-bold text-teal-800 underline">Inspect pages →</Link>
+            <Link href={`/admin/ingest/versions/${result.legal_version_id}/structure`} className="ml-4 mt-3 inline-block text-sm font-bold text-teal-800 underline">Build draft structure →</Link>
           </section>}
         </div>
 
@@ -192,13 +195,13 @@ export default function LegalIngestForm() {
               <li><span className="font-bold text-slate-900">2. Extract.</span> Account for every page and OCR scanned pages.</li>
               <li><span className="font-bold text-slate-900">3. Review.</span> Inspect pages, legal structure, and source spans before approval.</li>
             </ol>
-            <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-amber-900">Only step 1 is active in this screen. Uploaded material is not searchable law.</p>
+            <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-amber-900">Draft legal-structure parsing is available after extraction. Reviewer approval and search publication are not.</p>
           </section>
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between gap-3"><h2 className="text-base font-bold">Recent uploads</h2><button type="button" onClick={() => void refresh()} className="text-xs font-semibold text-teal-700 hover:underline">Refresh</button></div>
             {listError && <p role="status" className="mt-3 text-xs leading-5 text-amber-900">{listError}</p>}
             {!listError && recent.length === 0 && <p className="mt-3 text-xs text-slate-500">No legal PDFs registered yet.</p>}
-            <ul className="mt-3 space-y-3">{recent.map((item) => <li key={`${item.file_id}-${item.legal_version_id}`} className="rounded-lg border border-slate-100 bg-slate-50 p-3"><p className="break-words text-sm font-semibold">{item.canonical_title}</p><p className="mt-1 break-words text-xs text-slate-500">{item.original_filename} · {item.page_count} pages</p><p className="mt-2 text-xs font-semibold uppercase tracking-wide text-amber-800">{item.job_status}</p></li>)}</ul>
+            <ul className="mt-3 space-y-3">{recent.map((item) => <li key={`${item.file_id}-${item.legal_version_id}`} className="rounded-lg border border-slate-100 bg-slate-50 p-3"><p className="break-words text-sm font-semibold">{item.canonical_title}</p><p className="mt-1 break-words text-xs text-slate-500">{item.original_filename} · {item.page_count} pages</p><p className="mt-2 text-xs font-semibold uppercase tracking-wide text-amber-800">{item.job_status}</p><Link href={`/admin/ingest/${item.file_id}`} className="mt-2 inline-block text-xs font-bold text-teal-700 underline">Inspect pages</Link><Link href={`/admin/ingest/versions/${item.legal_version_id}/structure`} className="ml-3 mt-2 inline-block text-xs font-bold text-teal-700 underline">Build draft</Link></li>)}</ul>
           </section>
         </aside>
       </div>
