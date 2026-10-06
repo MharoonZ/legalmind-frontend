@@ -4,6 +4,44 @@ Next.js web application for **LegalMind AI**, a Final Year Project that helps pe
 
 **Related repo:** [legalmind-backend](https://github.com/MharoonZ/legalmind-backend)
 
+## Local PDF extraction inspector
+
+This feature was developed on `shimza-corpus-extraction` from `origin/haroon`
+and is delivered through the shared `shimza` branch. To use it,
+open http://localhost:3000/admin/ingest for PDF registration and
+http://localhost:3000/admin/ingest/inspect for inspection. Both pages are
+available only in development on a loopback hostname; the backend also
+checks the connecting IP, Host and Origin. Keep both servers bound to loopback.
+
+The inspector compares a rendered **original PDF page** with the stored machine
+transcription. It shows all page outcomes, missing coverage, native/OCR/mixed
+methods, OCR warnings, raw or normalized text and ordered blocks/coordinates.
+On narrow screens the original and text stack vertically. Refresh updates a
+running job. Completed processing means that page outcomes were recorded;
+failed and needs-review pages still require attention. This screen never
+approves text or marks a page blank.
+
+Use Haroon's matching backend working branch and its
+`docs/LEGAL_PDF_EXTRACTION.md` guide, including `LEGAL_INGEST_ENABLED=true` and
+`CORS_ORIGINS=http://localhost:3000`. The backend database URL stays in its own
+private `.env`. Only `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000` belongs in
+frontend `.env.local`; the fallback already uses that address. No AI key is
+needed for extraction or inspection.
+
+```powershell
+npm.cmd ci
+npm.cmd run dev -- --hostname localhost
+# In another terminal:
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run test:e2e -- tests/legal-inspector.spec.ts tests/legal-ingest.spec.ts
+```
+
+Inspector browser tests use clearly synthetic API/image fixtures and run on
+desktop and mobile Chromium. They do not establish pilot transcription accuracy.
+The production build deliberately returns 404 for these local admin pages.
+
 ---
 
 ## About the project

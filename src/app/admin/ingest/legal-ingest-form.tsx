@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 
 type LegalUpload = {
   jurisdiction_id: string;
@@ -132,6 +133,7 @@ export default function LegalIngestForm() {
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-700">Phase A · Source registration</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Upload an Act or Rules PDF</h1>
+          <Link href="/admin/ingest/inspect" className="mt-3 inline-block text-sm font-semibold text-teal-800 underline">Open PDF extraction inspector</Link>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Register the legal identity and edition, preserve the original PDF, and queue extraction. This form works for one file now and can be repeated for any number of PDFs.</p>
 
           <form onSubmit={submit} className="mt-8 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
@@ -180,7 +182,8 @@ export default function LegalIngestForm() {
             <h2 className="font-bold text-teal-950">{result.already_registered ? "PDF already registered" : "PDF registered successfully"}</h2>
             <p className="mt-2 text-sm text-teal-900">{result.canonical_title} · {result.edition_key} · {result.page_count} pages</p>
             <dl className="mt-4 grid gap-2 text-xs sm:grid-cols-[7rem_1fr]"><dt className="font-semibold">File ID</dt><dd className="break-all font-mono">{result.file_id}</dd><dt className="font-semibold">Job ID</dt><dd className="break-all font-mono">{result.job_id}</dd><dt className="font-semibold">Job status</dt><dd>{result.job_status}</dd><dt className="font-semibold">SHA-256</dt><dd className="break-all font-mono">{result.sha256}</dd></dl>
-            <p className="mt-4 text-xs text-teal-950">The extraction worker is not implemented yet; “queued” means the source and work request are safely registered.</p>
+            <p className="mt-4 text-xs text-teal-950">Queued means registration is complete. The separate extraction worker must process this job before its text is available.</p>
+            <Link href={`/admin/ingest/inspect?file=${encodeURIComponent(result.file_id)}`} className="mt-3 inline-block text-sm font-semibold text-teal-800 underline">Inspect this PDF</Link>
           </section>}
         </div>
 
@@ -192,7 +195,7 @@ export default function LegalIngestForm() {
               <li><span className="font-bold text-slate-900">2. Extract.</span> Account for every page and OCR scanned pages.</li>
               <li><span className="font-bold text-slate-900">3. Review.</span> Inspect pages, legal structure, and source spans before approval.</li>
             </ol>
-            <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-amber-900">Only step 1 is active in this screen. Uploaded material is not searchable law.</p>
+            <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-amber-900">Registration queues the separate worker. Inspect every extracted page before legal-structure review. Uploaded material is not searchable law.</p>
           </section>
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between gap-3"><h2 className="text-base font-bold">Recent uploads</h2><button type="button" onClick={() => void refresh()} className="text-xs font-semibold text-teal-700 hover:underline">Refresh</button></div>
