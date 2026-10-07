@@ -24,7 +24,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("shows a local-only registration screen and validates file selection", async ({ page }) => {
-  await expect(page.getByRole("heading", { name: "Upload an Act or Rules PDF" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Upload a legal PDF" })).toBeVisible();
+  await expect(page.getByLabel("Document type").getByRole("option", { name: "Ordinance" })).toHaveCount(1);
   await expect(page.getByText("Local only · No login")).toBeVisible();
   await page.getByLabel("Official title").fill(uploaded.canonical_title);
   await page.getByLabel("Citation key").fill("punjab-murderous-outrages-act-1867");
@@ -63,4 +64,17 @@ test("explains when the local backend is disabled", async ({ page }) => {
   await page.getByLabel("PDF file").setInputFiles({ name: "punjab-act.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-test") });
   await page.getByRole("button", { name: "Upload and register PDF" }).click();
   await expect(page.locator('form [role="alert"]')).toContainText("LEGAL_INGEST_ENABLED");
+});
+
+test("loads older documents for review without hiding the upload form", async ({ page }) => {
+  await page.route(`${endpoint}?offset=25`, (route) => route.fulfill({ json: [
+    { ...uploaded, file_id: "older-file", legal_version_id: "older-version", canonical_title: "Older pilot PDF" },
+  ] }));
+  await page.route(endpoint, (route) => route.fulfill({ json: Array.from({ length: 25 }, (_, index) => ({
+    ...uploaded, file_id: `file-${index}`, legal_version_id: `version-${index}`, canonical_title: `Pilot PDF ${index + 1}`,
+  })) }));
+  await page.goto("/admin/ingest");
+  await page.getByRole("button", { name: "Load more documents" }).click();
+  await expect(page.getByRole("region", { name: "Review saved documents" })).toContainText("Older pilot PDF");
+  await expect(page.getByRole("heading", { name: "Upload a legal PDF" })).toBeAttached();
 });

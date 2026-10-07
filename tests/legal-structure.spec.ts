@@ -43,6 +43,29 @@ test("shows hierarchy, source-page links, coverage, and unresolved warnings", as
   await page.route(`${root}/revisions/${revisionId}/coverage?*`, (route) => route.fulfill({ json: [
     { file_id: fileId, page_index: 2, block_id: blockId, block_ordinal: 3, status: "unmapped", reason: "no_provision_span", text_preview: "Unmapped source" },
   ] }));
+  await page.route(`${root}/revisions/${revisionId}/audit`, (route) => route.fulfill({ json: {
+    revision_id: revisionId, provision_count: 1, span_count: 1,
+    coverage_counts: { mapped: 1, unmapped: 1 },
+    findings: [{ code: "possible_number_gap", severity: "warning", message: "No saved section node for number 10.", provision_id: null, reference_path: null }],
+  } }));
+  await page.route(`${root}/revisions/${revisionId}/extractions/${extractionId}/pages/1/audit`, (route) => route.fulfill({ json: {
+    file_id: fileId, extraction_id: extractionId, page_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", page_index: 1,
+    outcome: "extracted", extraction_method: "native", ocr_confidence: null,
+    raw_text: "Raw source", normalized_text: "Saved source", text_sha256: "f".repeat(64), warnings: [],
+    blocks: [{ id: blockId, ordinal: 1, kind: "paragraph", raw_text: "Raw source", normalized_text: "Saved source",
+      page_char_start: 0, page_char_end: 12, bbox: null, warnings: [], coverage_status: "mapped", coverage_reason: "provision_span",
+      spans: [{ span_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", provision_id: provisionId, reference_path: `f:${fileId}/s:19A`,
+        kind: "section", label: "19A", heading: "Power to act", own_text: "19A. Power to act. Source words.",
+        mapping_quality: "exact", provision_char_start: 0, provision_char_end: 12, block_char_start: 0, block_char_end: 12 }],
+      note_links: [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", marker_label: "1",
+        marker_text: "1", block_char_start: 0, block_char_end: 1,
+        note_provision_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", note_reference_path: "source-note:1",
+        note_text: "1Example source note", target_provision_id: provisionId,
+        target_reference_path: `f:${fileId}/s:19A`, target_kind: "section", target_label: "19A" }] }],
+  } }));
+  await page.route(`${root}/files/${fileId}/pages/1/preview`, (route) => route.fulfill({
+    status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==", "base64"),
+  }));
   await page.route(`${root}/revisions/${revisionId}/provisions/${provisionId}`, (route) => route.fulfill({ json: {
     id: provisionId, kind: "section", label: "19A", reference_path: `f:${fileId}/s:19A`, heading: "Power to act", own_text: "19A. Power to act. Source words.",
     spans: [{ file_id: fileId, extraction_id: extractionId, page_index: 2, block_id: blockId, block_ordinal: 3, provision_char_start: 0, provision_char_end: 30, block_char_start: 0, block_char_end: 30, mapping_quality: "exact", source_text: "19A. Power to act. Source words." }], references: [],
@@ -55,6 +78,11 @@ test("shows hierarchy, source-page links, coverage, and unresolved warnings", as
   await expect(page.getByRole("link", { name: "Compare with original PDF" })).toHaveAttribute("href", `/admin/ingest/${fileId}?page=2&block=${blockId}`);
   await expect(page.getByText("no_provision_span")).toBeVisible();
   await expect(page.getByText("Page 2 needs review.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Database audit" })).toContainText("possible number gap");
+  await expect(page.getByRole("region", { name: "Database audit" })).toContainText("Saved source");
+  await expect(page.getByRole("region", { name: "Database audit" })).toContainText("provision offsets 0–12");
+  await page.getByText("Saved source-note marker links").click();
+  await expect(page.getByRole("region", { name: "Database audit" })).toContainText("1Example source note");
   await expect(page.getByRole("button", { name: /approve/i })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

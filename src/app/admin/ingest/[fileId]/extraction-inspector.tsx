@@ -17,7 +17,12 @@ type Overview = {
 };
 type PageSummary = {
   page_index: number; outcome: string; extraction_method: string;
-  text_length: number; block_count: number; warnings: Warning[];
+  text_length: number; block_count: number; table_count: number; warnings: Warning[];
+};
+type TableRegion = {
+  bbox: { x0: number; y0: number; x1: number; y1: number };
+  row_count: number; column_count: number; status: string;
+  rows: ({ text: string | null; bbox: { x0: number; y0: number; x1: number; y1: number } | null }[])[];
 };
 type Block = {
   id: string; ordinal: number; kind: string; raw_text: string; normalized_text: string;
@@ -28,7 +33,7 @@ type PageDetail = {
   page_index: number; width_pt: number | null; height_pt: number | null;
   rotation_deg: number | null; raw_text: string; normalized_text: string;
   text_sha256: string | null; extraction_method: string; outcome: string;
-  ocr_confidence: number | null; warnings: Warning[]; blocks: Block[];
+  ocr_confidence: number | null; warnings: Warning[]; table_regions: TableRegion[]; blocks: Block[];
 };
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
@@ -183,7 +188,7 @@ export default function ExtractionInspector({ fileId, initialPageIndex = 1, init
           </nav>
 
           <div className="min-w-0">
-            <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-lg font-bold">Page {pageIndex} of {overview.page_count}</h2><p className="text-xs text-slate-600">{pageSummary ? `${pageSummary.extraction_method} · ${pageSummary.text_length} characters · ${pageSummary.block_count} blocks` : "Not processed yet"}</p></div>
+            <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-lg font-bold">Page {pageIndex} of {overview.page_count}</h2><p className="text-xs text-slate-600">{pageSummary ? `${pageSummary.extraction_method} · ${pageSummary.text_length} characters · ${pageSummary.block_count} blocks · ${pageSummary.table_count ?? 0} tables` : "Not processed yet"}</p></div>
             <div className="grid items-start gap-5 lg:grid-cols-2">
               <section aria-label="Original PDF page" className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
                 <h3 className="mb-3 text-sm font-bold">Original PDF page</h3>
@@ -199,19 +204,31 @@ export default function ExtractionInspector({ fileId, initialPageIndex = 1, init
               </section>
 
               <section aria-label="Extracted page text" className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
-                <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-bold">Extracted text</h3>{visibleDetail && <span className={`rounded-full border px-2 py-1 text-xs font-semibold capitalize ${statusTone(visibleDetail.outcome)}`}>{visibleDetail.outcome.replaceAll("_", " ")}</span>}</div>
+                <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-bold">Extracted text saved in database</h3>{visibleDetail && <span className={`rounded-full border px-2 py-1 text-xs font-semibold capitalize ${statusTone(visibleDetail.outcome)}`}>{visibleDetail.outcome.replaceAll("_", " ")}</span>}</div>
                 {visibleDetail ? <>
+                  <p className="mb-3 break-all text-xs text-slate-600">Method: {visibleDetail.extraction_method} · OCR confidence: {visibleDetail.ocr_confidence ?? "not applicable"} · SHA-256 of normalized text: {visibleDetail.text_sha256 ?? "not recorded"}</p>
                   <div className="mb-3"><WarningList items={visibleDetail.warnings} /></div>
+                  <details className="mb-3 rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer text-sm font-semibold">Saved raw page text ({visibleDetail.raw_text.length} characters)</summary><pre className="mt-3 max-h-[45vh] overflow-auto whitespace-pre-wrap break-words bg-slate-50 p-3 text-xs">{visibleDetail.raw_text || "[empty]"}</pre></details>
+                  <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-600">Saved normalized page text ({visibleDetail.normalized_text.length} characters)</h4>
                   {visibleDetail.normalized_text ? <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-sans text-sm leading-6">{visibleDetail.normalized_text}</pre> : <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">No text was captured from this page. Compare the original image and review the warning above.</p>}
                 </> : <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">{activeExtraction ? "This page has not been saved yet, or its result is still loading." : "Start the extraction worker to see results here."}</p>}
               </section>
             </div>
 
+            {visibleDetail && visibleDetail.table_regions?.length > 0 && <section className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4">
+              <h3 className="text-sm font-bold text-amber-950">Detected tables saved in database ({visibleDetail.table_regions.length})</h3>
+              <p className="mt-1 text-xs text-amber-900">These rows and columns are layout candidates, not verified legal text. Compare every cell with the original PDF above.</p>
+              {visibleDetail.table_regions.map((region, regionIndex) => <div key={regionIndex} className="mt-4 overflow-x-auto rounded-lg border border-amber-200 bg-white p-3">
+                <p className="mb-2 text-xs font-semibold">Table {regionIndex + 1}: {region.row_count} rows, {region.column_count} columns, {region.status.replaceAll("_", " ")}</p>
+                <table className="w-full min-w-[36rem] border-collapse text-left text-xs"><tbody>{region.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, columnIndex) => <td key={columnIndex} className="border border-slate-200 p-2 align-top"><pre className="whitespace-pre-wrap break-words font-sans">{cell.text ?? "[empty or merged cell]"}</pre></td>)}</tr>)}</tbody></table>
+              </div>)}
+            </section>}
+
             {visibleDetail && <section className="mt-5 rounded-xl border border-slate-200 bg-white p-4">
               <h3 className="text-sm font-bold">Extracted blocks ({visibleDetail.blocks.length})</h3>
               <p className="mt-1 text-xs text-slate-500">Select a text block to highlight its position on the original page. Bounding boxes are extraction aids, not proof of text accuracy.</p>
               {activeBlock && <p className="mt-3 rounded-lg border border-orange-200 bg-orange-50 p-3 text-xs">Selected block {activeBlock.ordinal}: {activeBlock.normalized_text.slice(0, 240)}</p>}
-              <div className="mt-3 grid items-start gap-2 sm:grid-cols-2 xl:grid-cols-3">{visibleDetail.blocks.map((block) => <button type="button" key={block.id} onClick={() => setSelectedBlock(block.id)} className={`rounded-lg border p-3 text-left text-xs ${selectedBlock === block.id ? "border-orange-400 bg-orange-50" : "border-slate-200 hover:bg-slate-50"}`}><span className="font-bold">{block.ordinal}. {block.kind}</span><span className="mt-1 block whitespace-pre-wrap break-words text-slate-600">{block.normalized_text.slice(0, 180) || "[Image region]"}</span></button>)}</div>
+              <div className="mt-3 grid items-start gap-2 md:grid-cols-2">{visibleDetail.blocks.map((block) => <article key={block.id} className={`min-w-0 rounded-lg border p-3 text-xs ${selectedBlock === block.id ? "border-orange-400 bg-orange-50" : "border-slate-200"}`}><button type="button" onClick={() => setSelectedBlock(block.id)} className="text-left font-bold text-teal-800 underline">Block {block.ordinal} · {block.kind} · highlight on PDF</button><p className="mt-2 break-all font-mono text-[11px] text-slate-500">ID {block.id}</p><p className="mt-1 text-slate-600">Page text offsets: {block.page_char_start ?? "none"}–{block.page_char_end ?? "none"} · Box: {block.bbox ? `${block.bbox.x0}, ${block.bbox.y0}, ${block.bbox.x1}, ${block.bbox.y1}` : "none"}</p><p className="mt-2 font-semibold">Saved normalized block text</p><pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words bg-white p-2 font-sans">{block.normalized_text || "[empty]"}</pre><details className="mt-2"><summary className="cursor-pointer font-semibold">Saved raw block text</summary><pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words bg-white p-2 font-sans">{block.raw_text || "[empty]"}</pre></details><WarningList items={block.warnings} /></article>)}</div>
             </section>}
           </div>
         </div>

@@ -42,8 +42,8 @@ async function responseError(response: Response): Promise<string> {
   return `The upload could not be completed (HTTP ${response.status}).`;
 }
 
-async function fetchUploads(): Promise<LegalUpload[]> {
-  const response = await fetch(ENDPOINT, { cache: "no-store" });
+async function fetchUploads(offset = 0): Promise<LegalUpload[]> {
+  const response = await fetch(offset ? `${ENDPOINT}?offset=${offset}` : ENDPOINT, { cache: "no-store" });
   if (!response.ok) throw new Error(await responseError(response));
   const data: unknown = await response.json();
   if (!Array.isArray(data) || !data.every(isUpload)) throw new Error("The upload list response was invalid.");
@@ -62,21 +62,40 @@ export default function LegalIngestForm() {
   const [result, setResult] = useState<LegalUpload | null>(null);
   const [recent, setRecent] = useState<LegalUpload[]>([]);
   const [listError, setListError] = useState("");
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const pending = useRef(false);
 
   async function refresh() {
     try {
-      setRecent(await fetchUploads());
+      const uploads = await fetchUploads();
+      setRecent(uploads);
+      setHasMore(uploads.length === 25);
       setListError("");
     } catch (cause) {
       setListError(cause instanceof Error ? cause.message : "Could not load recent uploads.");
     }
   }
 
+  async function loadMore() {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const next = await fetchUploads(recent.length);
+      setRecent((current) => [...current, ...next]);
+      setHasMore(next.length === 25);
+      setListError("");
+    } catch (cause) {
+      setListError(cause instanceof Error ? cause.message : "Could not load more documents.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   useEffect(() => {
     let active = true;
     void fetchUploads().then((uploads) => {
-      if (active) { setRecent(uploads); setListError(""); }
+      if (active) { setRecent(uploads); setHasMore(uploads.length === 25); setListError(""); }
     }).catch((cause: unknown) => {
       if (active) setListError(cause instanceof Error ? cause.message : "Could not load recent uploads.");
     });
@@ -129,10 +148,17 @@ export default function LegalIngestForm() {
     </header>
 
     <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
+      <section aria-label="Review saved documents" className="mb-8 rounded-2xl border border-teal-200 bg-white p-5 shadow-sm sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-teal-700">Start here</p><h2 className="mt-1 text-xl font-bold">Review saved documents</h2><p className="mt-1 text-sm text-slate-600">Compare each original PDF page with the text and legal sections saved in the database.</p></div><div className="flex items-center gap-3"><a href="#upload-pdf" className="text-xs font-semibold text-teal-800 underline">Upload another PDF</a><button type="button" onClick={() => void refresh()} className="rounded-lg border border-teal-300 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50">Refresh list</button></div></div>
+        {listError && <p role="status" className="mt-4 text-sm text-amber-900">{listError}</p>}
+        {!listError && recent.length === 0 && <p className="mt-4 text-sm text-slate-500">No legal PDFs registered yet. Use the upload form below to add one.</p>}
+        <ul className="mt-4 grid max-h-[38rem] gap-3 overflow-y-auto pr-1 md:grid-cols-2">{recent.map((item) => <li key={`${item.file_id}-${item.legal_version_id}`} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="break-words font-bold">{item.canonical_title}</p><p className="mt-1 break-words text-xs text-slate-600">{item.original_filename} · {item.page_count} pages · extraction {item.job_status}</p><div className="mt-4 flex flex-wrap items-center gap-3"><Link href={`/admin/ingest/versions/${item.legal_version_id}/review?file=${item.file_id}`} className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-bold text-white hover:bg-teal-700">Review saved data</Link><Link href={`/admin/ingest/${item.file_id}`} className="text-xs font-semibold text-teal-800 underline">Page extraction</Link><Link href={`/admin/ingest/versions/${item.legal_version_id}/structure`} className="text-xs font-semibold text-teal-800 underline">Build draft</Link></div></li>)}</ul>
+        {hasMore && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mt-4 rounded-lg border border-teal-300 px-4 py-2 text-sm font-semibold text-teal-800 disabled:opacity-60">{loadingMore ? "Loading…" : "Load more documents"}</button>}
+      </section>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-700">Phase A · Source registration</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Upload an Act or Rules PDF</h1>
+          <h1 id="upload-pdf" className="mt-2 scroll-mt-6 text-3xl font-bold tracking-tight sm:text-4xl">Upload a legal PDF</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Register the legal identity and edition, preserve the original PDF, and queue extraction. This form works for one file now and can be repeated for any number of PDFs.</p>
 
           <form onSubmit={submit} className="mt-8 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
@@ -145,7 +171,7 @@ export default function LegalIngestForm() {
                   <div><Label htmlFor="jurisdiction_name">Jurisdiction name</Label><input className={inputClass} id="jurisdiction_name" name="jurisdiction_name" maxLength={200} defaultValue="Punjab, Pakistan" required /></div>
                   <div><Label htmlFor="category_slug">Category slug</Label><input className={inputClass} id="category_slug" name="category_slug" maxLength={100} defaultValue="criminal-law" required /></div>
                   <div><Label htmlFor="category_name">Category name</Label><input className={inputClass} id="category_name" name="category_name" maxLength={200} defaultValue="Criminal Law" required /></div>
-                  <div><Label htmlFor="instrument_type">Document type</Label><select className={inputClass} id="instrument_type" name="instrument_type" defaultValue="act"><option value="act">Act</option><option value="rule">Rules</option></select></div>
+                  <div><Label htmlFor="instrument_type">Document type</Label><select className={inputClass} id="instrument_type" name="instrument_type" defaultValue="act"><option value="act">Act</option><option value="rule">Rules</option><option value="ordinance">Ordinance</option></select></div>
                   <div><Label htmlFor="citation_key">Citation key</Label><input className={inputClass} id="citation_key" name="citation_key" maxLength={160} pattern="[a-z0-9][a-z0-9-]*" placeholder="example-act-2020" required /></div>
                   <div className="sm:col-span-2"><Label htmlFor="canonical_title">Official title</Label><input className={inputClass} id="canonical_title" name="canonical_title" maxLength={500} placeholder="The Official Act Title" required /></div>
                   <div><Label htmlFor="edition_key">Edition key</Label><input className={inputClass} id="edition_key" name="edition_key" maxLength={160} placeholder="official-pdf-2026-10-05" required /></div>
@@ -196,12 +222,6 @@ export default function LegalIngestForm() {
               <li><span className="font-bold text-slate-900">3. Review.</span> Inspect pages, legal structure, and source spans before approval.</li>
             </ol>
             <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-amber-900">Draft legal-structure parsing is available after extraction. Reviewer approval and search publication are not.</p>
-          </section>
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-3"><h2 className="text-base font-bold">Recent uploads</h2><button type="button" onClick={() => void refresh()} className="text-xs font-semibold text-teal-700 hover:underline">Refresh</button></div>
-            {listError && <p role="status" className="mt-3 text-xs leading-5 text-amber-900">{listError}</p>}
-            {!listError && recent.length === 0 && <p className="mt-3 text-xs text-slate-500">No legal PDFs registered yet.</p>}
-            <ul className="mt-3 space-y-3">{recent.map((item) => <li key={`${item.file_id}-${item.legal_version_id}`} className="rounded-lg border border-slate-100 bg-slate-50 p-3"><p className="break-words text-sm font-semibold">{item.canonical_title}</p><p className="mt-1 break-words text-xs text-slate-500">{item.original_filename} · {item.page_count} pages</p><p className="mt-2 text-xs font-semibold uppercase tracking-wide text-amber-800">{item.job_status}</p><Link href={`/admin/ingest/${item.file_id}`} className="mt-2 inline-block text-xs font-bold text-teal-700 underline">Inspect pages</Link><Link href={`/admin/ingest/versions/${item.legal_version_id}/structure`} className="ml-3 mt-2 inline-block text-xs font-bold text-teal-700 underline">Build draft</Link></li>)}</ul>
           </section>
         </aside>
       </div>

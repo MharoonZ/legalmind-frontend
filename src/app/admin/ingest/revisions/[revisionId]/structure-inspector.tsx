@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import DatabaseAudit from "./database-audit";
 
 type Warning = { code: string; message: string; extraction_id?: string | null; page_index?: number | null; block_id?: string | null };
 type Provision = { id: string; parent_id: string | null; kind: string; label: string | null; reference_path: string; ordinal: number; heading: string | null; text_length: number; span_count: number };
@@ -105,6 +106,7 @@ export default function DraftStructureInspector({ revisionId }: { revisionId: st
             <section className="rounded-xl border bg-white p-4"><h2 className="text-base font-bold">Coverage inspection</h2><p className="mt-1 text-xs text-slate-500">{coverage ? `${coverage.mapped_blocks} mapped / ${coverage.ignored_blocks} intentionally ignored / ${coverage.partial_blocks} partial / ${coverage.unmapped_blocks} unmapped blocks` : "Waiting for parser report"}</p><label htmlFor="coverage-status" className="mt-3 block text-xs font-semibold">Show block classification</label><select id="coverage-status" value={coverageStatus} onChange={(event) => setCoverageStatus(event.target.value)} className="mt-1 rounded-lg border bg-white px-3 py-2 text-sm"><option value="unmapped">Unmapped</option><option value="partial">Partial</option><option value="ignored">Ignored</option><option value="mapped">Mapped</option></select><div className="mt-3 max-h-72 space-y-2 overflow-auto">{coverageRows.length === 0 && <p className="text-xs text-slate-500">No blocks in this category.</p>}{coverageRows.map((row) => <div key={row.block_id} className="rounded-lg border p-3 text-xs"><Link href={`/admin/ingest/${row.file_id}?page=${row.page_index}&block=${row.block_id}`} className="font-semibold text-teal-800 underline">Page {row.page_index}, block {row.block_ordinal}</Link><span className="ml-2 text-slate-600">{row.reason}</span><p className="mt-1 whitespace-pre-wrap break-words text-slate-500">{row.text_preview}</p></div>)}</div>{coverageRows.length === 100 && <p className="mt-2 text-xs text-amber-900">Showing the first 100 blocks. Use the API offset parameter for the rest.</p>}</section>
           </div>
         </div>
+        <DatabaseAudit revisionId={revisionId} sources={overview.sources} />
         <section className="mt-5 rounded-xl border bg-white p-4"><h2 className="text-base font-bold">Warnings ({warnings.length})</h2><div className="mt-3 grid max-h-80 gap-2 overflow-auto md:grid-cols-2">{warnings.slice(0, 200).map((item, index) => <div key={`${index}-${item.code}`} className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs"><strong>{item.code.replaceAll("_", " ")}</strong>{item.page_index && <span> / page {item.page_index}</span>}<p className="mt-1">{item.message}</p></div>)}</div>{warnings.length > 200 && <p className="mt-2 text-xs">Showing first 200 warnings; the API contains the full report.</p>}</section>
       </>}
     </main>
