@@ -18,11 +18,14 @@ type Overview = {
 type PageSummary = {
   page_index: number; outcome: string; extraction_method: string;
   text_length: number; block_count: number; table_count: number; warnings: Warning[];
+  review_decision: string | null;
 };
 type TableRegion = {
   bbox: { x0: number; y0: number; x1: number; y1: number };
   row_count: number; column_count: number; status: string;
   rows: ({ text: string | null; bbox: { x0: number; y0: number; x1: number; y1: number } | null }[])[];
+  atomic_rows?: { source_row_index: number; item_index: number; row_type: string; cells: (string | null)[] }[];
+  reviewed_by?: string; review_note?: string;
 };
 type Block = {
   id: string; ordinal: number; kind: string; raw_text: string; normalized_text: string;
@@ -34,6 +37,7 @@ type PageDetail = {
   rotation_deg: number | null; raw_text: string; normalized_text: string;
   text_sha256: string | null; extraction_method: string; outcome: string;
   ocr_confidence: number | null; warnings: Warning[]; table_regions: TableRegion[]; blocks: Block[];
+  review_decision: string | null; review_reason: string | null;
 };
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
@@ -47,7 +51,7 @@ async function getJson<T>(url: string): Promise<T> {
 
 function statusTone(status: string): string {
   if (status === "failed") return "border-red-200 bg-red-50 text-red-900";
-  if (status === "extracted" || status === "completed") return "border-emerald-200 bg-emerald-50 text-emerald-900";
+  if (status === "extracted" || status === "completed" || status === "verified_blank") return "border-emerald-200 bg-emerald-50 text-emerald-900";
   return "border-amber-200 bg-amber-50 text-amber-900";
 }
 
@@ -67,6 +71,7 @@ export default function ExtractionInspector({ fileId, initialPageIndex = 1, init
   const [selectedBlock, setSelectedBlock] = useState<string | null>(initialBlockId);
   const [error, setError] = useState("");
   const [retrying, setRetrying] = useState(false);
+  const [markingBlank, setMarkingBlank] = useState(false);
 
   const loadOverview = useCallback(async () => {
     try {
@@ -135,6 +140,28 @@ export default function ExtractionInspector({ fileId, initialPageIndex = 1, init
     }
   }
 
+  async function markBlank() {
+    if (!extractionId || !visibleDetail || visibleDetail.normalized_text.trim()) return;
+    if (!window.confirm("Have you visually checked the original PDF and confirmed this page has no visible content? This local review does not approve the law.")) return;
+    setMarkingBlank(true);
+    try {
+      const response = await fetch(`${ROOT}/extractions/${extractionId}/pages/${pageIndex}/mark-blank`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Local reviewer compared the original PDF page with the empty saved extraction and found no visible content." }),
+      });
+      if (!response.ok) throw new Error(`Could not record blank-page review (HTTP ${response.status}).`);
+      const [nextPages, nextDetail] = await Promise.all([
+        getJson<PageSummary[]>(`${ROOT}/extractions/${extractionId}/pages`),
+        getJson<PageDetail>(`${ROOT}/extractions/${extractionId}/pages/${pageIndex}`),
+      ]);
+      setPages(nextPages); setDetail(nextDetail); setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not record blank-page review.");
+    } finally {
+      setMarkingBlank(false);
+    }
+  }
+
   const activeExtraction = overview?.extractions.find((item) => item.id === extractionId);
   const pageSummary = pages.find((page) => page.page_index === pageIndex);
   const visibleDetail = detail?.page_index === pageIndex ? detail : null;
@@ -168,7 +195,7 @@ export default function ExtractionInspector({ fileId, initialPageIndex = 1, init
         <div className="mb-5 grid gap-3 sm:grid-cols-4">
           <div className={`rounded-xl border p-4 ${statusTone(overview.job?.status ?? "queued")}`}><p className="text-xs font-semibold uppercase">Job</p><p className="mt-1 text-lg font-bold capitalize">{overview.job?.status ?? "Not queued"}</p><p className="text-xs">{overview.job?.progress_done ?? 0} / {overview.job?.progress_total ?? overview.page_count} pages attempted</p></div>
           <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold uppercase text-slate-500">Extracted</p><p className="mt-1 text-2xl font-bold">{activeExtraction?.outcomes.extracted ?? 0}</p></div>
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-semibold uppercase text-amber-900">Needs review</p><p className="mt-1 text-2xl font-bold text-amber-900">{activeExtraction?.outcomes.needs_review ?? 0}</p></div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-semibold uppercase text-amber-900">Extractor flagged</p><p className="mt-1 text-2xl font-bold text-amber-900">{activeExtraction?.outcomes.needs_review ?? 0}</p><p className="text-xs">{pages.filter((page) => page.review_decision === "mark_blank").length} locally checked as blank</p></div>
           <div className="rounded-xl border border-red-200 bg-red-50 p-4"><p className="text-xs font-semibold uppercase text-red-900">Failed</p><p className="mt-1 text-2xl font-bold text-red-900">{activeExtraction?.outcomes.failed ?? 0}</p></div>
         </div>
         {overview.job?.error_message && <p className="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">Job error: {overview.job.error_message}</p>}
@@ -182,7 +209,7 @@ export default function ExtractionInspector({ fileId, initialPageIndex = 1, init
             <div className="grid max-h-[36rem] grid-cols-3 gap-2 overflow-auto sm:grid-cols-6 xl:grid-cols-2">
               {Array.from({ length: overview.page_count }, (_, index) => index + 1).map((number) => {
                 const item = pages.find((page) => page.page_index === number);
-                return <button key={number} type="button" onClick={() => { setPageIndex(number); setSelectedBlock(null); setDetail(null); }} aria-current={number === pageIndex ? "page" : undefined} className={`rounded-lg border p-2 text-left text-xs ${number === pageIndex ? "border-teal-700 ring-2 ring-teal-200" : "border-slate-200"} ${item ? statusTone(item.outcome) : "bg-slate-50 text-slate-500"}`}><span className="block text-sm font-bold">{number}</span><span className="capitalize">{item?.outcome.replaceAll("_", " ") ?? "pending"}</span></button>;
+                return <button key={number} type="button" onClick={() => { setPageIndex(number); setSelectedBlock(null); setDetail(null); }} aria-current={number === pageIndex ? "page" : undefined} className={`rounded-lg border p-2 text-left text-xs ${number === pageIndex ? "border-teal-700 ring-2 ring-teal-200" : "border-slate-200"} ${item ? statusTone(item.review_decision === "mark_blank" ? "verified_blank" : item.outcome) : "bg-slate-50 text-slate-500"}`}><span className="block text-sm font-bold">{number}</span><span className="capitalize">{item?.review_decision === "mark_blank" ? "checked blank" : item?.outcome.replaceAll("_", " ") ?? "pending"}</span></button>;
               })}
             </div>
           </nav>
@@ -204,10 +231,11 @@ export default function ExtractionInspector({ fileId, initialPageIndex = 1, init
               </section>
 
               <section aria-label="Extracted page text" className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
-                <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-bold">Extracted text saved in database</h3>{visibleDetail && <span className={`rounded-full border px-2 py-1 text-xs font-semibold capitalize ${statusTone(visibleDetail.outcome)}`}>{visibleDetail.outcome.replaceAll("_", " ")}</span>}</div>
+                <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-bold">Extracted text saved in database</h3>{visibleDetail && <span className={`rounded-full border px-2 py-1 text-xs font-semibold capitalize ${statusTone(visibleDetail.review_decision === "mark_blank" ? "verified_blank" : visibleDetail.outcome)}`}>{visibleDetail.review_decision === "mark_blank" ? "visually checked blank" : visibleDetail.outcome.replaceAll("_", " ")}</span>}</div>
                 {visibleDetail ? <>
                   <p className="mb-3 break-all text-xs text-slate-600">Method: {visibleDetail.extraction_method} · OCR confidence: {visibleDetail.ocr_confidence ?? "not applicable"} · SHA-256 of normalized text: {visibleDetail.text_sha256 ?? "not recorded"}</p>
                   <div className="mb-3"><WarningList items={visibleDetail.warnings} /></div>
+                  {visibleDetail.warnings.some((warning) => warning.code === "blank_candidate") && <div className="mb-3 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs"><p>{visibleDetail.review_decision === "mark_blank" ? `Blank-page review recorded: ${visibleDetail.review_reason ?? "No reason saved."}` : "Compare the original PDF image above with the empty saved text before marking this page blank."}</p>{visibleDetail.review_decision !== "mark_blank" && <button type="button" disabled={markingBlank} onClick={() => void markBlank()} className="mt-2 rounded-lg bg-teal-800 px-3 py-2 font-semibold text-white disabled:opacity-50">{markingBlank ? "Recording..." : "I checked: this page is blank"}</button>}<p className="mt-1">Local-only review without authenticated identity; the original extractor warning is retained.</p></div>}
                   <details className="mb-3 rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer text-sm font-semibold">Saved raw page text ({visibleDetail.raw_text.length} characters)</summary><pre className="mt-3 max-h-[45vh] overflow-auto whitespace-pre-wrap break-words bg-slate-50 p-3 text-xs">{visibleDetail.raw_text || "[empty]"}</pre></details>
                   <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-600">Saved normalized page text ({visibleDetail.normalized_text.length} characters)</h4>
                   {visibleDetail.normalized_text ? <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 font-sans text-sm leading-6">{visibleDetail.normalized_text}</pre> : <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">No text was captured from this page. Compare the original image and review the warning above.</p>}
@@ -217,10 +245,11 @@ export default function ExtractionInspector({ fileId, initialPageIndex = 1, init
 
             {visibleDetail && visibleDetail.table_regions?.length > 0 && <section className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4">
               <h3 className="text-sm font-bold text-amber-950">Detected tables saved in database ({visibleDetail.table_regions.length})</h3>
-              <p className="mt-1 text-xs text-amber-900">These rows and columns are layout candidates, not verified legal text. Compare every cell with the original PDF above.</p>
+              <p className="mt-1 text-xs text-amber-900">Detected row groups can hold several legal entries. Compare the original PDF with the individual entries below; only rows labeled visually reviewed have a recorded visual check.</p>
               {visibleDetail.table_regions.map((region, regionIndex) => <div key={regionIndex} className="mt-4 overflow-x-auto rounded-lg border border-amber-200 bg-white p-3">
                 <p className="mb-2 text-xs font-semibold">Table {regionIndex + 1}: {region.row_count} rows, {region.column_count} columns, {region.status.replaceAll("_", " ")}</p>
                 <table className="w-full min-w-[36rem] border-collapse text-left text-xs"><tbody>{region.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, columnIndex) => <td key={columnIndex} className="border border-slate-200 p-2 align-top"><pre className="whitespace-pre-wrap break-words font-sans">{cell.text ?? "[empty or merged cell]"}</pre></td>)}</tr>)}</tbody></table>
+                {region.atomic_rows && region.atomic_rows.filter((row) => row.row_type === "entry").length > 0 && <div className="mt-4 rounded-lg border border-teal-200 bg-teal-50 p-3"><h4 className="text-sm font-bold">Individual entries ({region.atomic_rows.filter((row) => row.row_type === "entry").length})</h4><p className="mt-1 text-xs">{region.status === "visually_reviewed_rows" ? `${region.reviewed_by ?? "Source reviewer"}: ${region.review_note ?? "Compared with PDF."}` : "Automatic candidates; not visually reviewed."}</p><table className="mt-2 w-full min-w-[36rem] border-collapse text-left text-xs"><thead><tr>{region.rows[0].map((cell, index) => <th key={index} className="border border-teal-200 bg-white p-2">{cell.text ?? `Column ${index + 1}`}</th>)}</tr></thead><tbody>{region.atomic_rows.filter((row) => row.row_type === "entry").map((row, index) => <tr key={`${row.source_row_index}-${row.item_index}-${index}`}>{row.cells.map((cell, columnIndex) => <td key={columnIndex} className="whitespace-pre-wrap border border-teal-200 bg-white p-2 align-top">{cell ?? ""}</td>)}</tr>)}</tbody></table></div>}
               </div>)}
             </section>}
 

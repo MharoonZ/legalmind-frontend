@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import DatabaseAudit from "./database-audit";
+import ApprovalPanel from "../../approval-panel";
 
 type Warning = { code: string; message: string; extraction_id?: string | null; page_index?: number | null; block_id?: string | null };
 type Provision = { id: string; parent_id: string | null; kind: string; label: string | null; reference_path: string; ordinal: number; heading: string | null; text_length: number; span_count: number };
@@ -86,13 +87,14 @@ export default function DraftStructureInspector({ revisionId }: { revisionId: st
   for (const node of overview?.provisions ?? []) depths.set(node.id, node.parent_id ? Math.min((depths.get(node.parent_id) ?? 0) + 1, 5) : 0);
 
   return <div className="min-h-screen bg-slate-50 text-slate-900">
-    <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-[100rem] items-center justify-between px-5 py-4 sm:px-8"><div><p className="text-lg font-bold">LegalMind<span className="text-teal-700">.</span></p><p className="text-xs text-slate-500">Draft legal-structure inspector</p></div><Link href="/admin/ingest" className="text-sm font-semibold text-teal-800 underline">Back to uploads</Link></div></header>
+    <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-[100rem] items-center justify-between px-5 py-4 sm:px-8"><div><p className="text-lg font-bold">LegalMind<span className="text-teal-700">.</span></p><p className="text-xs text-slate-500">Legal-structure inspector</p></div><Link href="/admin/ingest" className="text-sm font-semibold text-teal-800 underline">Back to uploads</Link></div></header>
     <main className="mx-auto max-w-[100rem] px-5 py-7 sm:px-8">
       {error && <p role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}</p>}
       {!overview && !error && <p role="status">Loading draft revision...</p>}
       {overview && <>
-        <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-teal-700">Draft revision {overview.revision_number} / {overview.review_state}</p><h1 className="mt-1 text-2xl font-bold sm:text-3xl">{overview.title}</h1><p className="mt-2 text-sm text-slate-600">Edition {overview.edition_key} / {overview.sources.length} source PDF{overview.sources.length === 1 ? "" : "s"}</p></div><div className="flex gap-2"><button type="button" onClick={() => void refresh()} className="rounded-lg border bg-white px-3 py-2 text-sm">Refresh</button>{overview.job?.status === "failed" && <button type="button" disabled={retrying} onClick={() => void retry()} className="rounded-lg bg-teal-800 px-3 py-2 text-sm font-semibold text-white">Retry job</button>}</div></div>
-        <p className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This is an unapproved parser draft. Source warnings, notes, ambiguous boundaries, and uncovered blocks require review before Abdullah indexes anything.</p>
+        <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-teal-700">Revision {overview.revision_number} / {overview.review_state}</p><h1 className="mt-1 text-2xl font-bold sm:text-3xl">{overview.title}</h1><p className="mt-2 text-sm text-slate-600">Edition {overview.edition_key} / {overview.sources.length} source PDF{overview.sources.length === 1 ? "" : "s"}</p></div><div className="flex gap-2"><button type="button" onClick={() => void refresh()} className="rounded-lg border bg-white px-3 py-2 text-sm">Refresh</button>{overview.job?.status === "failed" && <button type="button" disabled={retrying} onClick={() => void retry()} className="rounded-lg bg-teal-800 px-3 py-2 text-sm font-semibold text-white">Retry job</button>}</div></div>
+        <p className={`mt-5 rounded-lg border p-3 text-sm ${overview.review_state === "approved" ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "border-amber-200 bg-amber-50 text-amber-950"}`}>{overview.review_state === "approved" ? "Approved for Phase B indexing. Audit findings and source limitations remain visible below." : "This is an unapproved parser draft. Inspect source warnings and saved legal structure before making an approval decision."}</p>
+        <ApprovalPanel key={revisionId} revisionId={revisionId} reviewState={overview.review_state} onApproved={() => void refresh()} />
         <div className="mt-5 grid gap-3 sm:grid-cols-4">
           <div className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">Structure job</p><p className="mt-1 text-xl font-bold capitalize">{overview.job?.status ?? "Unknown"}</p><p className="text-xs text-slate-500">{overview.job?.progress_done ?? 0}/{overview.job?.progress_total ?? 0} pages</p></div>
           <div className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">Provisions</p><p className="mt-1 text-xl font-bold">{coverage?.provisions ?? overview.provisions.length}</p></div>

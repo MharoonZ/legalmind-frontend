@@ -17,6 +17,9 @@ type LegalUpload = {
   job_status: string;
   already_registered: boolean;
   created_at: string;
+  latest_revision_id: string | null;
+  latest_revision_number: number | null;
+  latest_revision_review_state: string | null;
 };
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
@@ -152,7 +155,7 @@ export default function LegalIngestForm() {
         <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-teal-700">Start here</p><h2 className="mt-1 text-xl font-bold">Review saved documents</h2><p className="mt-1 text-sm text-slate-600">Compare each original PDF page with the text and legal sections saved in the database.</p></div><div className="flex items-center gap-3"><a href="#upload-pdf" className="text-xs font-semibold text-teal-800 underline">Upload another PDF</a><button type="button" onClick={() => void refresh()} className="rounded-lg border border-teal-300 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50">Refresh list</button></div></div>
         {listError && <p role="status" className="mt-4 text-sm text-amber-900">{listError}</p>}
         {!listError && recent.length === 0 && <p className="mt-4 text-sm text-slate-500">No legal PDFs registered yet. Use the upload form below to add one.</p>}
-        <ul className="mt-4 grid max-h-[38rem] gap-3 overflow-y-auto pr-1 md:grid-cols-2">{recent.map((item) => <li key={`${item.file_id}-${item.legal_version_id}`} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="break-words font-bold">{item.canonical_title}</p><p className="mt-1 break-words text-xs text-slate-600">{item.original_filename} · {item.page_count} pages · extraction {item.job_status}</p><div className="mt-4 flex flex-wrap items-center gap-3"><Link href={`/admin/ingest/versions/${item.legal_version_id}/review?file=${item.file_id}`} className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-bold text-white hover:bg-teal-700">Review saved data</Link><Link href={`/admin/ingest/${item.file_id}`} className="text-xs font-semibold text-teal-800 underline">Page extraction</Link><Link href={`/admin/ingest/versions/${item.legal_version_id}/structure`} className="text-xs font-semibold text-teal-800 underline">Build draft</Link></div></li>)}</ul>
+        <ul className="mt-4 grid max-h-[38rem] gap-3 overflow-y-auto pr-1 md:grid-cols-2">{recent.map((item) => <li key={`${item.file_id}-${item.legal_version_id}`} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4"><div className="flex flex-wrap items-start justify-between gap-2"><p className="break-words font-bold">{item.canonical_title}</p><span className={`rounded-full border px-2 py-1 text-xs font-semibold ${item.latest_revision_review_state === "approved" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>{item.latest_revision_review_state === "approved" ? "Approved for Phase B" : item.latest_revision_review_state ? `Revision ${item.latest_revision_number}: ${item.latest_revision_review_state}` : "No revision yet"}</span></div><p className="mt-1 break-words text-xs text-slate-600">{item.original_filename} · {item.page_count} pages · extraction {item.job_status}</p><div className="mt-4 flex flex-wrap items-center gap-3"><Link href={`/admin/ingest/versions/${item.legal_version_id}/review?file=${item.file_id}`} className="rounded-lg bg-teal-800 px-4 py-2 text-sm font-bold text-white hover:bg-teal-700">Review &amp; approve</Link><Link href={`/admin/ingest/${item.file_id}`} className="text-xs font-semibold text-teal-800 underline">Page extraction</Link><Link href={`/admin/ingest/versions/${item.legal_version_id}/structure`} className="text-xs font-semibold text-teal-800 underline">Build draft</Link></div></li>)}</ul>
         {hasMore && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mt-4 rounded-lg border border-teal-300 px-4 py-2 text-sm font-semibold text-teal-800 disabled:opacity-60">{loadingMore ? "Loading…" : "Load more documents"}</button>}
       </section>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -221,7 +224,7 @@ export default function LegalIngestForm() {
               <li><span className="font-bold text-slate-900">2. Extract.</span> Account for every page and OCR scanned pages.</li>
               <li><span className="font-bold text-slate-900">3. Review.</span> Inspect pages, legal structure, and source spans before approval.</li>
             </ol>
-            <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-amber-900">Draft legal-structure parsing is available after extraction. Reviewer approval and search publication are not.</p>
+            <p className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-amber-900">After extraction, review the saved structure and use its Phase B approval panel. Chunking, embeddings, and search publication are not yet implemented.</p>
           </section>
         </aside>
       </div>
