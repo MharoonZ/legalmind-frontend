@@ -71,11 +71,11 @@ test("review button opens a simple PDF-versus-database check", async ({ page }) 
 
   await page.goto("/admin/ingest");
   await expect(page.getByRole("region", { name: "Review saved documents" })).toContainText("Example Ordinance");
-  await page.getByRole("link", { name: "Review saved data" }).click();
+  await page.getByRole("link", { name: "Review & approve" }).click();
   await expect(page).toHaveURL(new RegExp(`/versions/${versionId}/review\\?file=${fileId}$`));
   await expect(page.getByRole("heading", { name: "Review saved data" })).toBeVisible();
   await expect(page.getByRole("region", { name: "What needs checking" })).toContainText("Possible missing section number");
-  await expect(page.getByRole("region", { name: "What needs checking" }).getByRole("alert")).toContainText("do not approve or use this draft for search");
+  await expect(page.getByRole("region", { name: "What needs checking" }).getByRole("alert")).toContainText("Structural errors remain");
   await expect(page.getByRole("region", { name: "Cross-law references" })).toContainText("Possible catalogue match; not verified");
   await expect(page.getByRole("region", { name: "Original PDF" }).getByRole("img")).toBeVisible();
   await expect(page.getByRole("region", { name: "Saved page text" })).toContainText("Section 9 saved text");

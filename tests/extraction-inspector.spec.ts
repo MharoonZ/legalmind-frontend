@@ -73,5 +73,5 @@ test("shows saved table cells separately from the raw page text", async ({ page 
   await expect(page.getByRole("heading", { name: "Detected tables saved in database (1)" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Section 498" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Two years" })).toBeVisible();
-  await expect(page.getByText("layout candidates, not verified legal text", { exact: false })).toBeVisible();
+  await expect(page.getByText("Detected row groups can hold several legal entries", { exact: false })).toBeVisible();
 });
