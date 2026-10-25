@@ -105,7 +105,8 @@ git checkout <your-branch>
 ## Status
 
 The local backend-testing frontend is implemented. The wider product described
-above remains planned. The current branch is `shimza-phase-c`.
+above remains planned. The delivery branch is `shimza`; the original Phase C
+implementation is also preserved on the local `shimza-phase-c` branch.
 
 ## Run the testing frontend
 
@@ -209,3 +210,16 @@ live test. No backend credentials were found in frontend source or browser
 bundles. Work remains local and uncommitted.
 
 This software assists legal understanding; it is **not** a substitute for a licensed lawyer.
+
+## Existing shimza screens preserved
+
+The earlier local upload page at `/admin/ingest` and PDF inspector at
+`/admin/ingest/inspect` are retained alongside the current Phase C question
+tester. The inspector reads the compatibility endpoints under
+`/local-admin/legal/inspection`; registration still uses
+`/local-admin/legal/uploads`. These pages remain local development tools.
+
+The previous sample-answer UI tests are superseded by
+`tests/question-tester.spec.ts`, which tests the current Phase C response format.
+The ingestion/inspector tests remain in the browser suite. Run `npm.cmd run lint`,
+`npm.cmd run typecheck`, `npm.cmd run build`, and `npm.cmd test` before pushing.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   API_BASE_URL, AskError, FOLLOW_UP_SEPARATOR, MAX_QUESTION_LENGTH, askBackend,
   lawChoices, resolvedQuestion, safeSourceUrl, validateQuestion,
@@ -84,7 +85,6 @@ export default function QuestionTester() {
   }, []);
   useEffect(() => {
     if (!loading) return;
-    setElapsed(0);
     const timer = setInterval(() => setElapsed((value) => value + 1), 1000);
     return () => clearInterval(timer);
   }, [loading]);
@@ -99,7 +99,7 @@ export default function QuestionTester() {
     request.current = controller;
     const current = ++sequence.current;
     const started = performance.now();
-    setLoading(true); setError(null); setNotice(null); setResult(null); setDuration(null);
+    setElapsed(0); setLoading(true); setError(null); setNotice(null); setResult(null); setDuration(null);
     setCopied(false); setSelectedCitation(null); setLastRequest(cleaned);
     try {
       const body = await askBackend(cleaned, controller.signal);
@@ -160,7 +160,7 @@ export default function QuestionTester() {
   return <>
     <a className="skip-link" href="#question">Skip to question</a>
     <header className="site-header"><div className="header-inner">
-      <a href="/" className="brand" aria-label="LegalMind home"><span className="brand-icon"><BookIcon small /></span>LegalMind<span className="brand-dot">.</span></a>
+      <Link href="/" className="brand" aria-label="LegalMind home"><span className="brand-icon"><BookIcon small /></span>LegalMind<span className="brand-dot">.</span></Link>
       <span className="workspace-label">Question & evidence workspace</span>
       <span className="local-label"><span className="status-dot" />Local testing</span>
     </div></header>

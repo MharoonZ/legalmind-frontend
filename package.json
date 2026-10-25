@@ -8,8 +8,10 @@
     "build": "next build",
     "start": "next start --hostname localhost --port 3000",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "test:setup": "node scripts/browser-tests.mjs install chromium --only-shell",
     "test": "node scripts/browser-tests.mjs test",
+    "test:e2e": "node scripts/browser-tests.mjs test",
     "test:live": "node scripts/browser-tests.mjs test --config playwright.live.config.ts"
   },
   "dependencies": {
@@ -24,6 +26,8 @@
     "@types/node": "^24.0.0",
     "@types/react": "19.3.0",
     "@types/react-dom": "^19.2.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.2",
     "postcss": "^8.5.6",
     "tailwindcss": "4.3.3",
     "typescript": "~5.9.3"
