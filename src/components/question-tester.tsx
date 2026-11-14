@@ -59,6 +59,7 @@ export default function QuestionTester() {
   const [result, setResult] = useState<AskResponse | null>(null);
   const [lastRequest, setLastRequest] = useState<AskPayload | null>(null);
   const [followUp, setFollowUp] = useState<AskPayload["context"]>();
+  const [history, setHistory] = useState<NonNullable<AskPayload["history"]>>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -91,7 +92,7 @@ export default function QuestionTester() {
 
   async function submit(payload: AskPayload) {
     if (loading) return;
-    const cleaned = { ...payload, question: payload.question.trim() };
+    const cleaned = { ...payload, question: payload.question.trim(), history: payload.history ?? history };
     const problem = validateQuestion(cleaned);
     if (problem) { setError(problem); textarea.current?.focus(); return; }
     request.current?.abort();
@@ -102,9 +103,21 @@ export default function QuestionTester() {
     setElapsed(0); setLoading(true); setError(null); setNotice(null); setResult(null); setDuration(null);
     setCopied(false); setSelectedCitation(null); setLastRequest(cleaned);
     try {
-      const body = await askBackend(cleaned, controller.signal);
+      const body = await askBackend({ ...cleaned,
+        history: cleaned.context || !cleaned.history.length ? undefined : cleaned.history,
+      }, controller.signal);
       if (current !== sequence.current || controller.signal.aborted) return;
       setResult(body); setConnection("reachable");
+      if (body.status !== "service_unavailable") {
+        const turns: NonNullable<AskPayload["history"]> = [
+          ...cleaned.history,
+          { role: "user", content: cleaned.question },
+          { role: "assistant", content: body.answer.slice(0, 4000) },
+        ];
+        if (turns.length > 6) turns.splice(0, turns.length - 6);
+        while (turns.reduce((size, turn) => size + Array.from(turn.content).length, 0) > 12000) turns.shift();
+        setHistory(turns);
+      }
       setDuration((performance.now() - started) / 1000);
       if (cleaned.context?.previous_query) {
         setFollowUp({ ...cleaned.context, ...(cleaned.law ? { law: cleaned.law } : {}) });
@@ -134,7 +147,7 @@ export default function QuestionTester() {
 
   function newQuestion() {
     if (loading) return;
-    setQuestion(""); setFollowUp(undefined); setResult(null); setLastRequest(null);
+    setQuestion(""); setFollowUp(undefined); setResult(null); setLastRequest(null); setHistory([]);
     setSelectedCitation(null); setError(null); setNotice(null); setDuration(null);
     textarea.current?.focus();
   }
@@ -183,7 +196,7 @@ export default function QuestionTester() {
               {followUp && <div className="follow-up-banner"><strong>Adding a detail to your earlier question</strong><p>{result?.clarification_question || followUp.previous_query}</p><button type="button" className="text-button" onClick={newQuestion}>Start a new question instead</button></div>}
               <label htmlFor="question">{followUp ? "Your follow-up detail" : "Your question"}</label>
               <textarea ref={textarea} id="question" value={question} onChange={(event) => { setQuestion(event.target.value); setError(null); }} readOnly={loading} aria-describedby={`question-help${error ? " form-error" : ""}`} aria-invalid={Boolean(error)} placeholder="For example, what does Section 19 of the Consumer Protection Act say?" rows={5} />
-              <div className="input-meta" id="question-help"><span>{followUp ? `Up to ${Math.max(0, remaining).toLocaleString()} characters for this detail` : "3–4,000 characters"}</span><span className={Array.from(question).length > remaining ? "over-limit" : ""}>{Array.from(question).length.toLocaleString()} / {Math.max(0, remaining).toLocaleString()}</span></div>
+              <div className="input-meta" id="question-help"><span>{followUp ? `Up to ${Math.max(0, remaining).toLocaleString()} characters for this detail` : "1–4,000 characters"}</span><span className={Array.from(question).length > remaining ? "over-limit" : ""}>{Array.from(question).length.toLocaleString()} / {Math.max(0, remaining).toLocaleString()}</span></div>
               {error && <div className="form-error" id="form-error" role="alert" aria-label="Question request error">{error}</div>}
               {notice && <p className="notice" role="status">{notice}</p>}
               <div className="submit-row"><button type="submit" className="primary-button" disabled={loading}>{loading ? <><span className="spinner" />Checking evidence…</> : <>Ask LegalMind <span aria-hidden="true">→</span></>}</button>

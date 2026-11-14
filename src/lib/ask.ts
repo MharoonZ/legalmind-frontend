@@ -39,6 +39,7 @@ export type AskPayload = {
   question: string;
   law?: string;
   context?: { previous_query?: string; instrument_id?: string; law?: string };
+  history?: { role: "user" | "assistant"; content: string }[];
 };
 export class AskError extends Error {}
 
@@ -49,8 +50,8 @@ export function resolvedQuestion(payload: AskPayload): string {
 
 export function validateQuestion(payload: AskPayload): string | null {
   const question = payload.question.trim();
-  if (Array.from(question).length < 3 || !/[\p{L}\p{N}]/u.test(question)) {
-    return "Write a question with at least 3 characters, including a letter or number.";
+  if (!question || !/[\p{L}\p{N}]/u.test(question)) {
+    return "Write a message including a letter or number.";
   }
   if (Array.from(resolvedQuestion({ ...payload, question })).length > MAX_QUESTION_LENGTH) {
     return "Keep the question and any earlier follow-up context within 4,000 characters. Start a new question if needed.";
@@ -74,7 +75,7 @@ export async function askBackend(payload: AskPayload, signal: AbortSignal): Prom
       method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(payload), signal: AbortSignal.any([signal, timeout.signal]), cache: "no-store",
     });
-    if (response.status === 422) throw new AskError("The backend rejected this question. Use 3–4,000 characters and shorten any follow-up context.");
+    if (response.status === 422) throw new AskError("The backend rejected this message. Use 1–4,000 characters and shorten any follow-up context.");
     if (response.status === 404) throw new AskError("The /ask endpoint is unavailable. Check that this backend is running with LEGAL_SEARCH_ENABLED=true.");
     if (!response.ok && response.status !== 503) throw new AskError(`The backend returned HTTP ${response.status}. Check the backend terminal, then try again.`);
     let body: unknown;
