@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import {ThemeToggle} from "@/components/platform/theme";
 import {
   API_BASE_URL, AskError, FOLLOW_UP_SEPARATOR, MAX_QUESTION_LENGTH, askBackend,
   lawChoices, resolvedQuestion, safeSourceUrl, validateQuestion,
@@ -175,7 +176,7 @@ export default function QuestionTester() {
     <header className="site-header"><div className="header-inner">
       <Link href="/" className="brand" aria-label="LegalMind home"><span className="brand-icon"><BookIcon small /></span>LegalMind<span className="brand-dot">.</span></Link>
       <span className="workspace-label">Question & evidence workspace</span>
-      <span className="local-label"><span className="status-dot" />Local testing</span>
+      <span className="local-label"><span className="status-dot" />Local testing</span><ThemeToggle />
     </div></header>
     <main className="page-shell">
       <section className="intro" aria-labelledby="page-title">

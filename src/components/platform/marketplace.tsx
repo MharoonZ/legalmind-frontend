@@ -1,15 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   api,
   date,
   type Conversation,
+  type Message,
   type Wakeel,
   type Preparation,
 } from "@/lib/platform";
 import { useSession } from "./session";
+import { ConnectionStatus } from "./realtime";
+import { updateData, readConversation } from "@/lib/platform-cache";
 import {
   More,
   CardLink,
@@ -23,7 +26,7 @@ import {
 
 export function Wakeels({ id }: { id?: string }) {
   const [search, setSearch] = useState("");
-  const list = useData<Wakeel[]>("/wakeels" + search);
+  const list = useData<Wakeel[]>(id ? null : "/wakeels" + search);
   const profile = useData<Wakeel>(id ? "/wakeels/" + id : null);
   const { user } = useSession();
   const router = useRouter();
@@ -151,8 +154,8 @@ export function Wakeels({ id }: { id?: string }) {
 export function Messages({ id }: { id?: string }) {
   const { user } = useSession();
   const router = useRouter();
-  const list = useData<Conversation[]>("/conversations", 5000),
-    thread = useData<Conversation>(id ? "/conversations/" + id : null, 5000);
+  const list = useData<Conversation[]>("/conversations"),
+    thread = useData<Conversation>(id ? "/conversations/" + id : null);
   const [message, setMessage] = useState(""),
     [reported, setReported] = useState(false),
     [older, setOlder] = useState<NonNullable<Conversation["messages"]>>([]),
@@ -160,9 +163,22 @@ export function Messages({ id }: { id?: string }) {
   const messages = [...older, ...(thread.data?.messages || [])].filter(
     (m, i, all) => all.findIndex((x) => x.id === m.id) === i,
   );
+  const messageViewport = useRef<HTMLDivElement>(null);
+  const shouldFollow = useRef(true);
+  const pendingMessage = useRef<{ body: string; request_id: string } | null>(
+    null,
+  );
+  const lastMessage = messages.at(-1)?.id;
+  useEffect(() => {
+    const node = messageViewport.current;
+    if (node && shouldFollow.current)
+      node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
+  }, [lastMessage]);
+
   return (
     <>
       <Heading title="Your conversations">
+        <ConnectionStatus />
         <Link href="/wakeels">Find a Wakeel ↗</Link>
       </Heading>
       <div className="lm-messaging">
@@ -196,8 +212,18 @@ export function Messages({ id }: { id?: string }) {
                     <button
                       className="lm-link"
                       onClick={() =>
-                        void api("/conversations/" + id + "/read", {})
-                          .then(() => list.reload())
+                        void api<{ read_at: string }>(
+                          "/conversations/" + id + "/read",
+                          {},
+                        )
+                          .then((result) =>
+                            readConversation(
+                              id!,
+                              user!.id,
+                              result.read_at,
+                              user!.id,
+                            ),
+                          )
                           .catch((e) => setMoreError(e.message))
                       }
                     >
@@ -220,7 +246,16 @@ export function Messages({ id }: { id?: string }) {
                       Load earlier messages
                     </button>
                   )}
-                  <div className="lm-human-messages">
+                  <div
+                    className="lm-human-messages"
+                    ref={messageViewport}
+                    onScroll={(e) => {
+                      const node = e.currentTarget;
+                      shouldFollow.current =
+                        node.scrollHeight - node.scrollTop - node.clientHeight <
+                        90;
+                    }}
+                  >
                     {messages.map((m) => (
                       <div
                         className={
@@ -243,13 +278,29 @@ export function Messages({ id }: { id?: string }) {
                   <Form
                     submit="Send message"
                     onSubmit={async () => {
-                      await api("/conversations/" + id + "/messages", {
-                        body: message,
-                        request_id: crypto.randomUUID(),
-                      });
+                      if (pendingMessage.current?.body !== message)
+                        pendingMessage.current = {
+                          body: message,
+                          request_id: crypto.randomUUID(),
+                        };
+                      const sent = await api<Message>(
+                        "/conversations/" + id + "/messages",
+                        pendingMessage.current,
+                      );
+                      shouldFollow.current = true;
+                      updateData<Conversation>(
+                        "/conversations/" + id,
+                        (current) => ({
+                          ...current,
+                          messages: current.messages?.some(
+                            (m) => m.id === sent.id,
+                          )
+                            ? current.messages
+                            : [...(current.messages || []), sent],
+                        }),
+                      );
+                      pendingMessage.current = null;
                       setMessage("");
-                      await thread.reload();
-                      await list.reload();
                     }}
                   >
                     <label className="lm-field">

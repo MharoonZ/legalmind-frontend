@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, type Chat, type ChatMessage } from "@/lib/platform";
-import { safeSourceUrl, type AskResponse } from "@/lib/ask";
+import type { AskResponse } from "@/lib/ask";
+import { safeSourceUrl } from "@/lib/source-url";
 import { useSession } from "./session";
 import { More, State, useData } from "./ui";
 
@@ -76,19 +77,27 @@ export function ChatPage({ id }: { id?: string }) {
       question: string;
       request_id: string;
     } | null>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
+  const scrollAnchor = useRef<{ height: number; top: number } | null>(null);
+  const [atBottom, setAtBottom] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [olderBusy, setOlderBusy] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const draftId = useRef<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
       try {
-        const rows =
+        const saved =
           id && userId
-            ? (await api<Chat>("/chats/" + id, undefined, controller.signal))
-                .messages || []
-            : await Promise.resolve(id ? [] : readGuest());
-        if (!controller.signal.aborted) setMessages(rows);
+            ? await api<Chat>("/chats/" + id, undefined, controller.signal)
+            : null;
+        const rows = saved?.messages || (id ? [] : readGuest());
+        if (!controller.signal.aborted) {
+          setMessages(rows);
+          setHasMore(!!saved?.has_more);
+        }
       } catch (e) {
         if (!controller.signal.aborted) setError((e as Error).message);
       }
@@ -101,9 +110,46 @@ export function ChatPage({ id }: { id?: string }) {
       abort.current?.abort();
     };
   }, [id, userId, loading, router]);
-  useEffect(() => {
-    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    if (!node) return;
+    if (scrollAnchor.current) {
+      node.scrollTop =
+        scrollAnchor.current.top +
+        node.scrollHeight -
+        scrollAnchor.current.height;
+      scrollAnchor.current = null;
+    } else if (stickToBottom.current) {
+      node.scrollTo({
+        top: node.scrollHeight,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+    }
   }, [messages, busy]);
+  async function earlier() {
+    if (!id || !messages.length || olderBusy) return;
+    setOlderBusy(true);
+    try {
+      const result = await api<Chat>(
+        "/chats/" + id + "?before=" + messages[0].id,
+      );
+      const node = viewport.current;
+      if (node)
+        scrollAnchor.current = {
+          height: node.scrollHeight,
+          top: node.scrollTop,
+        };
+      stickToBottom.current = false;
+      setMessages((current) => [...(result.messages || []), ...current]);
+      setHasMore(!!result.has_more);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setOlderBusy(false);
+    }
+  }
   async function saveGuest(navigate = true) {
     const created = await api<Chat>("/chats/import", {
       messages: messages.map(({ question, response }) => ({
@@ -119,6 +165,8 @@ export function ChatPage({ id }: { id?: string }) {
     if (!q.trim() || busy) return;
     setError("");
     setBusy(true);
+    setQuestion("");
+    stickToBottom.current = true;
     setPending(q);
     setRetry({ question: q, request_id: requestId });
     const controller = new AbortController();
@@ -165,7 +213,6 @@ export function ChatPage({ id }: { id?: string }) {
       }
       const updated = [...messages, message];
       setMessages(updated);
-      setQuestion("");
       setRetry(null);
       if (!user)
         sessionStorage.setItem(
@@ -205,6 +252,9 @@ export function ChatPage({ id }: { id?: string }) {
             onClick={() => {
               sessionStorage.removeItem("legalmind-guest");
               draftId.current = null;
+              setHasMore(false);
+              setRetry(null);
+              stickToBottom.current = true;
               setMessages([]);
               setQuestion("");
               setError("");
@@ -226,7 +276,9 @@ export function ChatPage({ id }: { id?: string }) {
                 className={id === c.id ? "selected" : ""}
                 onClick={() => setSidebar(false)}
               >
-                {c.title}
+                {c.title_status === "generating"
+                  ? "Naming conversation…"
+                  : c.title}
               </Link>
             ))}
             {!chats.data?.length && (
@@ -255,10 +307,26 @@ export function ChatPage({ id }: { id?: string }) {
             <p>
               {id
                 ? "Saved to your account"
-                : "Guest conversations stay in this tab for up to 12 hours."}
+                : user
+                  ? "New conversation · saved when you send"
+                  : "Guest conversations stay in this tab for up to 12 hours."}
             </p>
           </div>
-          <span className="lm-badge">Legal assistant</span>
+          {chats.data?.find((chat) => chat.id === id)?.title_status ===
+          "failed" ? (
+            <button
+              className="lm-link"
+              onClick={() =>
+                void api("/chats/" + id + "/title", {}).catch((e) =>
+                  setError(e.message),
+                )
+              }
+            >
+              Retry conversation title
+            </button>
+          ) : (
+            <span className="lm-badge">Legal assistant</span>
+          )}
         </div>
         {user && !id && messages.length > 0 && (
           <div className="lm-banner">
@@ -271,62 +339,103 @@ export function ChatPage({ id }: { id?: string }) {
             </button>
           </div>
         )}
-        <div className="lm-chat-messages" aria-live="polite">
-          {!messages.length && !busy && (
-            <div className="lm-chat-welcome">
-              <span className="lm-seal">§</span>
-              <h2>Start with your question.</h2>
-              <p>
-                Describe what happened, or ask about a law or section. You can
-                ask follow-up questions here.
-              </p>
-              <div className="lm-suggestions">
-                {[
-                  "A shopkeeper refused to give me a receipt. What can I do?",
-                  "What does Section 3 of the Punjab Prevention of Gambling Ordinance 1978 say?",
-                ].map((q) => (
-                  <button key={q} onClick={() => setQuestion(q)}>
-                    {q}
-                    <span>↗</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {messages.map((m) => (
-            <article className="lm-chat-turn" key={m.id}>
-              <div className="lm-user-bubble" dir="auto">
-                {m.question}
-              </div>
-              <div className="lm-assistant-bubble">
-                <p className="lm-speaker">LegalMind</p>
-                <Answer result={m.response} />
-              </div>
-            </article>
-          ))}
-          {busy && (
-            <>
-              <div className="lm-user-bubble">{pending}</div>
-              <p className="lm-typing" role="status">
-                Finding sources and preparing your answer<span>…</span>
-              </p>
-            </>
-          )}
-          {error && (
-            <div className="lm-error" role="alert">
-              {error}
-              {retry && (
+        <div className="lm-chat-viewport">
+          <div
+            className="lm-chat-messages"
+            ref={viewport}
+            aria-live="polite"
+            onScroll={(e) => {
+              const node = e.currentTarget;
+              const near =
+                node.scrollHeight - node.scrollTop - node.clientHeight < 90;
+              stickToBottom.current = near;
+              setAtBottom(near);
+            }}
+          >
+            {hasMore && (
+              <div className="lm-older">
                 <button
                   className="lm-link"
-                  disabled={busy}
-                  onClick={() => void send(retry.question, retry.request_id)}
+                  disabled={olderBusy}
+                  onClick={() => void earlier()}
                 >
-                  Retry message
+                  {olderBusy ? "Loading…" : "Load earlier messages"}
                 </button>
-              )}
-            </div>
+              </div>
+            )}
+            {!messages.length && !busy && !retry && (
+              <div className="lm-chat-welcome">
+                <span className="lm-seal">§</span>
+                <h2>Start with your question.</h2>
+                <p>
+                  Describe what happened, or ask about a law or section. You can
+                  ask follow-up questions here.
+                </p>
+                <div className="lm-suggestions">
+                  {[
+                    "A shopkeeper refused to give me a receipt. What can I do?",
+                    "What does Section 3 of the Punjab Prevention of Gambling Ordinance 1978 say?",
+                  ].map((q) => (
+                    <button key={q} onClick={() => setQuestion(q)}>
+                      {q}
+                      <span>↗</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {messages.map((m) => (
+              <article className="lm-chat-turn" key={m.id}>
+                <div className="lm-user-bubble" dir="auto">
+                  {m.question}
+                </div>
+                <div className="lm-assistant-bubble">
+                  <p className="lm-speaker">LegalMind</p>
+                  <Answer result={m.response} />
+                </div>
+              </article>
+            ))}
+            {(busy || retry) && (
+              <article className="lm-chat-turn">
+                <div className="lm-user-bubble" dir="auto">
+                  {pending || retry?.question}
+                </div>
+                {busy && (
+                  <p className="lm-typing" role="status">
+                    Finding sources and preparing your answer<span>…</span>
+                  </p>
+                )}
+              </article>
+            )}
+            {error && (
+              <div className="lm-error" role="alert">
+                {error}
+                {retry && (
+                  <button
+                    className="lm-link"
+                    disabled={busy}
+                    onClick={() => void send(retry.question, retry.request_id)}
+                  >
+                    Retry message
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          {!atBottom && messages.length > 0 && (
+            <button
+              className="lm-jump-latest"
+              onClick={() => {
+                stickToBottom.current = true;
+                viewport.current?.scrollTo({
+                  top: viewport.current.scrollHeight,
+                  behavior: "smooth",
+                });
+              }}
+            >
+              Latest message ↓
+            </button>
           )}
-          <div ref={end} />
         </div>
         <form
           className="lm-composer"
@@ -346,7 +455,11 @@ export function ChatPage({ id }: { id?: string }) {
             placeholder="Ask a legal question…"
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
                 e.preventDefault();
                 void send(question);
               }

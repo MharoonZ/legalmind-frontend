@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {ThemeToggle} from "@/components/platform/theme";
 import { useEffect, useState } from "react";
 import { inspectionRequest, LEGAL_API, type Document, type Extraction, type PageDetail, type ExtractionWarning } from "@/lib/legal-inspection";
 
@@ -65,7 +66,7 @@ export default function PdfInspector({ initialFileId }: { initialFileId: string 
           <h1 className="mt-2 text-3xl font-bold">PDF extraction inspector</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Compare every original page with its machine transcription. Processing completion does not mean that the text is correct or approved.</p></div>
         <button className={control} onClick={() => setRefresh((n) => n + 1)}>Refresh</button>
-      </header>
+      <ThemeToggle /></header>
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">Local inspection only. Human verification is not performed by this screen. A textless page is never automatically marked blank.</div>
       {errors.map((error, i) => <p key={i} role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}</p>)}
       {!documents.data && !documents.error && <p role="status">Loading documents…</p>}

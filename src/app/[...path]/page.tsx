@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import PlatformPage from "@/components/platform/pages";
 
 export default async function Page({
@@ -47,4 +48,35 @@ export default async function Page({
       uuid.test(fourth));
   if (!valid) notFound();
   return <PlatformPage path={path} />;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ path: string[] }>;
+}): Promise<Metadata> {
+  const { path } = await params;
+  const titles: Record<string, string> = {
+    ask: "AI legal assistant",
+    wakeels: "Find a Wakeel",
+    login: "Log in",
+    register: "Create an account",
+    dashboard: "Dashboard",
+    messages: "Messages",
+    agreements: "Service agreements",
+    cases: "Cases",
+    profile: "Your profile",
+    settings: "Account settings",
+    notifications: "Notifications",
+    admin: "Administration",
+    "forgot-password": "Recover your account",
+    "reset-password": "Reset your password",
+  };
+  return {
+    title: (titles[path[0]] || "Workspace") + " | LegalMind",
+    robots:
+      !["ask", "wakeels"].includes(path[0]) || path.length > 1
+        ? { index: false, follow: false }
+        : undefined,
+  };
 }

@@ -203,7 +203,7 @@ export function Cases({
   );
 }
 export function Notifications() {
-  const result = useData<Notification[]>("/notifications", 10000);
+  const result = useData<Notification[]>("/notifications");
   const [error, setError] = useState("");
   return (
     <>
@@ -328,7 +328,8 @@ export function Profile({ settings = false }: { settings?: boolean }) {
               type="password"
             />
             <Field
-              label="New password (at least 12 characters)"
+              label="New password (at least 6 characters)"
+              minLength={6}
               name="password"
               type="password"
             />

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./platform.css";
+import "./theme.css";
 import { Header, SessionProvider } from "@/components/platform/session";
+import { RealtimeProvider } from "@/components/platform/realtime";
 
 export const metadata: Metadata = {
   title: "LegalMind | Legal clarity, with a way forward",
@@ -13,11 +15,20 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem('legalmind-theme');document.documentElement.dataset.theme=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}catch{document.documentElement.dataset.theme='light'}`,
+          }}
+        />
+      </head>
       <body>
         <SessionProvider>
-          <Header />
-          {children}
+          <RealtimeProvider>
+            <Header />
+            {children}
+          </RealtimeProvider>
         </SessionProvider>
       </body>
     </html>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import {ThemeToggle} from "@/components/platform/theme";
 
 type LegalUpload = {
   jurisdiction_id: string;
@@ -124,7 +125,7 @@ export default function LegalIngestForm() {
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
         <div><p className="text-lg font-bold">LegalMind<span className="text-teal-700">.</span></p><p className="text-xs text-slate-500">Local corpus administration</p></div>
-        <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">Local only · No login</span>
+        <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">Local only · No login</span><ThemeToggle />
       </div>
     </header>
 
@@ -173,7 +174,7 @@ export default function LegalIngestForm() {
                 <div className="mt-4"><Label htmlFor="file">PDF file</Label><input className={inputClass} id="file" name="file" type="file" accept=".pdf,application/pdf" /></div>
               </section>
 
-              <button type="submit" className="rounded-lg bg-teal-800 px-6 py-3 text-sm font-bold text-white hover:bg-teal-700 disabled:opacity-60">{busy ? "Registering PDF…" : "Upload and register PDF"}</button>
+              <button type="submit" className="lm-legacy-primary rounded-lg bg-teal-800 px-6 py-3 text-sm font-bold text-white hover:bg-teal-700 disabled:opacity-60">{busy ? "Registering PDF…" : "Upload and register PDF"}</button>
             </fieldset>
             {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}</p>}
           </form>

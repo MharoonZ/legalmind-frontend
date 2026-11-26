@@ -21,7 +21,13 @@ export type ChatMessage = {
   response: AskResponse;
   request_id?: string;
 };
-export type Chat = { id: string; title: string; messages?: ChatMessage[] };
+export type Chat = {
+  id: string;
+  title: string;
+  title_status?: string;
+  messages?: ChatMessage[];
+  has_more?: boolean;
+};
 export type Wakeel = {
   id: string;
   user_id: string;
@@ -200,6 +206,11 @@ export async function api<T>(
         ? data.detail
         : "Please check the form fields and try again.";
     throw new ApiError(detail, response.status);
+  }
+  if (body !== undefined) {
+    window.dispatchEvent(
+      new CustomEvent("platform-mutation", { detail: { path } }),
+    );
   }
   return data as T;
 }

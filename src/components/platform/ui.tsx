@@ -2,89 +2,43 @@
 import {
   useCallback,
   useEffect,
+  useSyncExternalStore,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { api } from "@/lib/platform";
+import { useSession } from "./session";
+import * as cache from "@/lib/platform-cache";
 
-export function useData<T>(path: string | null, poll = 0) {
-  const [loaded, setLoaded] = useState<{
-      path: string;
-      data: T;
-      hasMore: boolean;
-    } | null>(null),
-    [error, setError] = useState("");
-  const reload = useCallback(async () => {
-    if (!path) return;
-    try {
-      const data = await api<T>(path);
-      setLoaded((previous) => {
-        if (
-          previous?.path === path &&
-          Array.isArray(previous.data) &&
-          Array.isArray(data) &&
-          previous.data.length > 200
-        ) {
-          const ids = new Set(data.map((row) => row.id));
-          return {
-            ...previous,
-            data: [
-              ...data,
-              ...previous.data.filter((row) => !ids.has(row.id)),
-            ] as T,
-          };
-        }
-        return {
-          path,
-          data,
-          hasMore: Array.isArray(data) && data.length === 200,
-        };
-      });
-      setError("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to load.");
-    }
-  }, [path]);
+export function useData<T>(path: string | null) {
+  const { user } = useSession();
+  const key = (user?.id || "guest") + ":" + path;
+  const listen = useCallback(
+    (listener: () => void) =>
+      path ? cache.subscribe(key, path, listener) : () => {},
+    [key, path],
+  );
+  const read = useCallback(
+    () => (path ? cache.snapshot(key, path) : cache.EMPTY),
+    [key, path],
+  );
+  const loaded = useSyncExternalStore(listen, read, () => cache.EMPTY);
   useEffect(() => {
-    const controller = new AbortController();
-    if (path)
-      api<T>(path, undefined, controller.signal)
-        .then((data) => {
-          setLoaded({
-            path,
-            data,
-            hasMore: Array.isArray(data) && data.length === 200,
-          });
-          setError("");
-        })
-        .catch((e) => {
-          if (!controller.signal.aborted) setError(e.message);
-        });
-    const timer = poll ? setInterval(() => void reload(), poll) : undefined;
-    return () => {
-      controller.abort();
-      clearInterval(timer);
-    };
-  }, [path, poll, reload]);
-  async function loadMore() {
-    if (!path || loaded?.path !== path || !Array.isArray(loaded.data)) return;
-    const rows = await api<unknown[]>(
-      path + (path.includes("?") ? "&" : "?") + "offset=" + loaded.data.length,
-    );
-    setLoaded({
-      path,
-      data: [...loaded.data, ...rows] as T,
-      hasMore: rows.length === 200,
-    });
-  }
+    if (path) void cache.load(key, path);
+  }, [key, path]);
+  const reload = useCallback(async () => {
+    if (path) await cache.load(key, path, true);
+  }, [key, path]);
+  const loadMore = useCallback(async () => {
+    if (path) await cache.loadMore(key, path);
+  }, [key, path]);
   return {
-    data: loaded?.path === path ? loaded.data : null,
-    error,
+    data: loaded.data as T | null,
+    error: loaded.error,
     reload,
     loadMore,
-    hasMore: loaded?.path === path && loaded.hasMore,
+    hasMore: loaded.hasMore,
   };
 }
 export function More({
@@ -162,6 +116,7 @@ export function Field({
   required = true,
   rows,
   maxLength,
+  minLength,
 }: {
   label: string;
   name: string;
@@ -170,6 +125,7 @@ export function Field({
   required?: boolean;
   rows?: number;
   maxLength?: number;
+  minLength?: number;
 }) {
   return (
     <label className="lm-field">
@@ -189,6 +145,7 @@ export function Field({
           defaultValue={value}
           required={required}
           maxLength={maxLength || 255}
+          minLength={minLength}
           min={type === "number" ? 0 : undefined}
           step={type === "number" ? "any" : undefined}
         />

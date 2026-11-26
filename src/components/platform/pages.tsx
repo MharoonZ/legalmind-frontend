@@ -1,20 +1,77 @@
 "use client";
 import { Private, useSession } from "./session";
-import { AuthPage, ResetPage } from "./auth-pages";
-import { ChatPage } from "./chat";
-import { Dashboard, Messages, PreparationForm, Wakeels } from "./marketplace";
-import { AgreementDetail, Agreements, NewAgreement } from "./agreement-pages";
-import { Administration, Cases, Notifications, Profile } from "./management";
+import dynamic from "next/dynamic";
+const Loading = () => (
+  <div className="lm-route-loading" role="status">
+    <span className="lm-skeleton" />
+    <p>Opening your workspace…</p>
+  </div>
+);
+const AuthPage = dynamic(() => import("./auth-pages").then((m) => m.AuthPage), {
+  loading: Loading,
+});
+const ResetPage = dynamic(
+  () => import("./auth-pages").then((m) => m.ResetPage),
+  { loading: Loading },
+);
+const ChatPage = dynamic(() => import("./chat").then((m) => m.ChatPage), {
+  loading: Loading,
+});
+const Dashboard = dynamic(
+  () => import("./marketplace").then((m) => m.Dashboard),
+  { loading: Loading },
+);
+const Messages = dynamic(
+  () => import("./marketplace").then((m) => m.Messages),
+  { loading: Loading },
+);
+const PreparationForm = dynamic(
+  () => import("./marketplace").then((m) => m.PreparationForm),
+  { loading: Loading },
+);
+const Wakeels = dynamic(() => import("./marketplace").then((m) => m.Wakeels), {
+  loading: Loading,
+});
+const AgreementDetail = dynamic(
+  () => import("./agreement-pages").then((m) => m.AgreementDetail),
+  { loading: Loading },
+);
+const Agreements = dynamic(
+  () => import("./agreement-pages").then((m) => m.Agreements),
+  { loading: Loading },
+);
+const NewAgreement = dynamic(
+  () => import("./agreement-pages").then((m) => m.NewAgreement),
+  { loading: Loading },
+);
+const Administration = dynamic(
+  () => import("./management").then((m) => m.Administration),
+  { loading: Loading },
+);
+const Cases = dynamic(() => import("./management").then((m) => m.Cases), {
+  loading: Loading,
+});
+const Notifications = dynamic(
+  () => import("./management").then((m) => m.Notifications),
+  { loading: Loading },
+);
+const Profile = dynamic(() => import("./management").then((m) => m.Profile), {
+  loading: Loading,
+});
 
 export default function PlatformPage({ path }: { path: string[] }) {
-  const { user } = useSession();
+  const { user, loading } = useSession();
   const [page, id, third, fourth] = path;
   if (page === "login" || page === "register")
     return <AuthPage register={page === "register"} />;
   if (page === "forgot-password" || page === "reset-password")
     return <ResetPage forgot={page === "forgot-password"} />;
   if (page === "ask")
-    return <ChatPage key={(user?.id || "guest") + ":" + id} id={id} />;
+    return loading ? (
+      <Loading />
+    ) : (
+      <ChatPage key={(user?.id || "guest") + ":" + id} id={id} />
+    );
   if (page === "wakeels")
     return (
       <div className="lm-container">

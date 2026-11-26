@@ -66,10 +66,10 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             aria-label="Password"
             autoComplete={register ? "new-password" : "current-password"}
             required
-            minLength={register ? 12 : 1}
+            minLength={register ? 6 : 1}
             maxLength={128}
           />
-          {register && <small>Use at least 12 characters.</small>}
+          {register && <small>Use at least 6 characters.</small>}
         </label>
         {register && role === "wakeel" && (
           <>
@@ -132,9 +132,10 @@ export function ResetPage({ forgot = false }: { forgot?: boolean }) {
           }}
         >
           <Field
-            label="New password (at least 12 characters)"
+            label="New password (at least 6 characters)"
             name="password"
             type="password"
+            minLength={6}
           />
         </Form>
       )}

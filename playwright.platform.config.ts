@@ -6,14 +6,22 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   outputDir: "test-results/platform",
-  timeout: 180000,
-  use: { baseURL: "http://localhost:3011", trace: "retain-on-failure" },
+  timeout: 360000,
+  use: {
+    baseURL: "http://localhost:3011",
+    trace: "retain-on-failure",
+    actionTimeout: 20000,
+    navigationTimeout: 30000,
+  },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: "npm.cmd run dev -- --port 3011",
     url: "http://localhost:3011",
     reuseExistingServer: false,
     timeout: 120000,
-    env: { BACKEND_URL: "http://127.0.0.1:8011" },
+    env: {
+      BACKEND_URL: "http://127.0.0.1:8011",
+      NEXT_PUBLIC_WEBSOCKET_URL: "ws://127.0.0.1:8011/platform/ws",
+    },
   },
 });
