@@ -11,7 +11,7 @@ async function ask(page: Page, question = "What does Section 5 of the Test Act s
 }
 test.beforeEach(async ({ page }) => {
   await page.route(`${api}/openapi.json`, (route) => route.fulfill({ json: { paths: { "/ask": { post: {} } } } }));
-  await page.goto("/");
+  await page.goto("/inspect");
 });
 
 test("examples fill the question without sending an AI request; invalid input stays local", async ({ page }) => {
@@ -21,7 +21,7 @@ test("examples fill the question without sending an AI request; invalid input st
   await expect(page.getByLabel("Your question", { exact: true })).toHaveValue(/Section 19/);
   expect(sent).toBe(0);
   await ask(page, "??");
-  await expect(page.getByRole("alert", { name: "Question request error" })).toContainText("at least 3 characters");
+  await expect(page.getByRole("alert", { name: "Question request error" })).toContainText("including a letter or number");
   expect(sent).toBe(0);
 });
 
