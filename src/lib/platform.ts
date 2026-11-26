@@ -88,6 +88,7 @@ export type Version = {
   created_at: string;
 };
 export type AgreementEvent = {
+  actor_id: string;
   id: string;
   action: string;
   from_status: string;
@@ -115,20 +116,28 @@ export type Agreement = {
   revision: number;
   user_id: string;
   wakeel_id: string;
+  expires_on?: string | null;
+  cases?: Case[];
+  people?: Record<string, string>;
   versions?: Version[];
   events?: AgreementEvent[];
   acceptances?: Acceptance[];
 };
 export type Case = {
+  conversation_id?: string | null;
+  allowed_statuses?: string[];
   id: string;
-  agreement_id: string;
+  agreement_id: string | null;
   title: string;
   description: string;
   status: string;
   important_date: string | null;
   user_id: string;
   wakeel_id: string;
+  agreements?: Agreement[];
+  people?: Record<string, string>;
   updates?: {
+    actor_id: string;
     id: string;
     note: string;
     status: string;
@@ -170,6 +179,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    public fields: Record<string, string> = {},
   ) {
     super(message);
   }
@@ -205,7 +215,17 @@ export async function api<T>(
       typeof data.detail === "string"
         ? data.detail
         : "Please check the form fields and try again.";
-    throw new ApiError(detail, response.status);
+    const fields: Record<string, string> = {};
+    if (Array.isArray(data.detail))
+      for (const issue of data.detail) {
+        const key = issue.loc?.at(-1);
+        if (typeof key === "string")
+          fields[key] = String(issue.msg || "Check this value").replace(
+            /^Value error, /,
+            "",
+          );
+      }
+    throw new ApiError(detail, response.status, fields);
   }
   if (body !== undefined) {
     window.dispatchEvent(

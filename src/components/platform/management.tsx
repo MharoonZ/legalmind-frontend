@@ -1,207 +1,21 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   api,
   date,
   label,
   type Admin,
   type Agreement,
-  type Case,
   type Notification,
   type Report,
   type Review,
 } from "@/lib/platform";
 import { useSession } from "./session";
-import {
-  More,
-  CardLink,
-  Field,
-  Form,
-  Heading,
-  State,
-  text,
-  useData,
-} from "./ui";
+import { EmailPreferences } from "./workflow-ui";
+import { More, Field, Form, Heading, State, text, useData } from "./ui";
 
-export function Cases({
-  id,
-  newAgreement,
-}: {
-  id?: string;
-  newAgreement?: string;
-}) {
-  const list = useData<Case[]>(!id && !newAgreement ? "/cases" : null),
-    detail = useData<Case>(id ? "/cases/" + id : null);
-  const { user } = useSession();
-  const router = useRouter();
-  const [notice, setNotice] = useState("");
-  if (newAgreement)
-    return (
-      <>
-        <Heading title="Open a case" />
-        <Form
-          className="lm-card"
-          submit="Create case"
-          onSubmit={async (f) => {
-            const c = await api<Case>("/cases", {
-              agreement_id: newAgreement,
-              title: text(f, "title"),
-              description: text(f, "description"),
-              important_date: text(f, "important_date") || null,
-            });
-            router.push("/cases/" + c.id);
-          }}
-        >
-          <Field label="Case title" name="title" />
-          <Field label="Case details" name="description" rows={5} />
-          <Field
-            label="Important date"
-            name="important_date"
-            type="date"
-            required={false}
-          />
-        </Form>
-      </>
-    );
-  if (!id)
-    return (
-      <>
-        <Heading title="Your cases">
-          <p>
-            Track the work, documents and dates associated with your agreements.
-          </p>
-        </Heading>
-        <State error={list.error} loading={!list.data} />
-        <More {...list} />
-        <div className="lm-stack">
-          {list.data?.map((c) => (
-            <CardLink
-              key={c.id}
-              href={"/cases/" + c.id}
-              title={c.title}
-              status={c.status}
-              description={
-                c.important_date
-                  ? "Important date · " + c.important_date
-                  : undefined
-              }
-            />
-          ))}
-        </div>
-        {list.data?.length === 0 && (
-          <p className="lm-empty">Open a case from a signed agreement.</p>
-        )}
-      </>
-    );
-  const c = detail.data;
-  return (
-    <>
-      <Link className="lm-back" href="/cases">
-        ← Cases
-      </Link>
-      <State error={detail.error} loading={!c} />
-      {c && (
-        <>
-          <Heading title={c.title}>
-            <span className="lm-badge">{label(c.status)}</span>
-            <p>
-              {c.important_date ? "Important date · " + c.important_date : ""}
-            </p>
-          </Heading>
-          <div className="lm-detail-grid">
-            <section className="lm-card">
-              <p className="lm-prose">{c.description}</p>
-              <Link href={"/agreements/" + c.agreement_id}>
-                Related agreement ↗
-              </Link>
-              <h2 className="lm-section-title">Case updates</h2>
-              {c.updates?.map((u) => (
-                <div className="lm-list-item" key={u.id}>
-                  <p className="lm-prose">{u.note}</p>
-                  <small>
-                    {label(u.status)} · {date(u.created_at)}
-                    {u.important_date ? " · Due " + u.important_date : ""}
-                  </small>
-                </div>
-              ))}
-              <Form
-                submit="Add update"
-                onSubmit={async (f) => {
-                  await api("/cases/" + id + "/updates", {
-                    note: text(f, "note"),
-                    status: text(f, "status") || c.status,
-                    important_date: text(f, "important_date") || null,
-                  });
-                  await detail.reload();
-                  setNotice("Update saved.");
-                }}
-              >
-                <Field label="Note or update" name="note" rows={4} />
-                {user?.id === c.wakeel_id && (
-                  <label className="lm-field">
-                    Case status
-                    <select name="status" defaultValue={c.status}>
-                      {["OPEN", "IN_PROGRESS", "ON_HOLD", "CLOSED"].map((s) => (
-                        <option key={s} value={s}>
-                          {label(s)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <Field
-                  label="Important date"
-                  name="important_date"
-                  type="date"
-                  value={c.important_date || ""}
-                  required={false}
-                />
-              </Form>
-            </section>
-            <aside className="lm-card">
-              <h2>Private documents</h2>
-              {c.attachments?.map((a) => (
-                <a
-                  className="lm-list-item"
-                  key={a.id}
-                  href={"/api/platform/cases/" + id + "/attachments/" + a.id}
-                >
-                  {a.filename} ↓
-                </a>
-              ))}
-              {!c.attachments?.length && <p>No documents uploaded.</p>}
-              <Form
-                submit="Upload document"
-                onSubmit={async (f) => {
-                  await api("/cases/" + id + "/attachments", f);
-                  await detail.reload();
-                  setNotice("Document uploaded.");
-                }}
-              >
-                <label className="lm-field">
-                  PDF, PNG or JPEG · up to 5 MB
-                  <input
-                    type="file"
-                    name="file"
-                    accept=".pdf,.png,.jpg,.jpeg"
-                    required
-                  />
-                </label>
-              </Form>
-            </aside>
-          </div>
-          {notice && (
-            <p role="status" className="lm-banner">
-              {notice}
-            </p>
-          )}
-        </>
-      )}
-    </>
-  );
-}
+export { Cases } from "./case-pages";
 export function Notifications() {
   const result = useData<Notification[]>("/notifications");
   const [error, setError] = useState("");
@@ -245,6 +59,7 @@ export function Profile({ settings = false }: { settings?: boolean }) {
   return (
     <>
       <Heading title={settings ? "Account settings" : "Your profile"} />
+      {settings && <EmailPreferences />}
       {!settings && (
         <p>
           <Link href="/settings">Account settings</Link>

@@ -1,4 +1,10 @@
-import { api, type Conversation, type Message, type Chat } from "./platform";
+import {
+  ApiError,
+  api,
+  type Conversation,
+  type Message,
+  type Chat,
+} from "./platform";
 
 type Snapshot = {
   data: unknown;
@@ -76,6 +82,10 @@ export async function load(
       if (!controller.signal.aborted && entries.get(key) === value) {
         value.snapshot = {
           ...value.snapshot,
+          ...(error instanceof ApiError &&
+          [401, 403, 404].includes(error.status)
+            ? { data: null }
+            : {}),
           error: error instanceof Error ? error.message : "Unable to load.",
         };
         emit(value);

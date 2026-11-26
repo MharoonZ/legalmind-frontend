@@ -10,7 +10,7 @@ Delivery branch: `shimza`. Backend branch: `feature/ask` in [legalmind-backend](
 | --- | --- |
 | `/` | Public homepage and links to AI, discovery and authentication |
 | `/login`, `/register` | Dedicated authentication; User/Wakeel registration only |
-| `/forgot-password`, `/reset-password` | Operator-assisted recovery and one-use reset |
+| `/forgot-password`, `/reset-password` | Five-minute email OTP recovery and one-use reset |
 | `/ask`, `/ask/{id}` | Guest or saved AI conversation, citations, follow-ups and history |
 | `/dashboard` | Actions appropriate to the signed-in role |
 | `/profile`, `/settings` | Personal/professional profile, verification status and password |
@@ -18,9 +18,9 @@ Delivery branch: `shimza`. Backend branch: `feature/ask` in [legalmind-backend](
 | `/messages`, `/messages/{id}` | Human messaging, unread state, reports and preparation requests |
 | `/agreements` | Requests and service contracts |
 | `/agreements/request/{conversation}` | User preparation request |
-| `/agreements/new/{conversation}` | Wakeel contract draft |
+| `/agreements/new/{conversation}` | Guided Wakeel draft with autosave and review |
 | `/agreements/{id}` | Review, negotiation, immutable versions, signing, amendments and closure |
-| `/cases`, `/cases/new/{agreement}`, `/cases/{id}` | Related cases, notes, dates, history and private files |
+| `/cases`, `/cases/new/{agreement}`, `/cases/{id}` | Independent or linked cases, assignments, tabs and private files |
 | `/notifications` | Read/unread notifications and history |
 | `/admin` | User management, Wakeel verification, reported content, disputes and audit |
 
@@ -125,7 +125,7 @@ The requested next upgrade --agent=security check reported that the installed Ne
 
 Reusable feature components live in `src/components/platform/`; typed API calls are in `src/lib/platform.ts`. `src/app/api/` proxies browser requests to FastAPI with bounded bodies and no caching. `src/app/platform.css` supplies the responsive design. The existing tester, inspector and ingestion components remain in their original modules.
 
-Password recovery currently requires a trusted operator to verify the owner and issue a one-use link with the backend CLI. Email/SMS delivery, payments, external identity/e-signature services and malware scanning are not configured. Signatures record application consent, identity, timestamp and the exact terms digest. Messaging and notifications use authenticated WebSockets.
+Password recovery supports email OTP once backend SMTP and OTP_SECRET are configured; operator-issued one-use links remain supported. Real inbox delivery still requires SMTP setup. SMS, payments, external identity/e-signature services and malware scanning are not configured. Signatures record application consent, identity, timestamp and the exact terms digest. Messaging and notifications use authenticated WebSockets.
 
 ## Team and workflow
 
@@ -136,3 +136,25 @@ COMSATS University Islamabad, Lahore Campus; BSc Software Engineering, 2023–20
 - Shimza Sajid — [ShimzaSajid](https://github.com/ShimzaSajid), branch `shimza`
 
 Supervisor: Muhammad Shahid. Push to the working branch and open a pull request into main; do not push directly to main.
+
+
+## Workflow and email enhancements (26 November 2026)
+
+Both repositories use branch `feature/workflow-email-enhancements`. Backend migration `20261126_22` must be applied before using these screens. It has been applied to the connected Supabase project.
+
+- `agreement-wizard.tsx`: four guided steps, field validation, server autosave, resume, review and revision conflict protection.
+- `agreement-pages.tsx`: preparation decisions, version differences, actor/timestamp history, expiry, mutual termination, archive and related cases.
+- `case-pages.tsx`: independent `/cases/new`, assignment, overview/documents/timeline/agreements/schedule tabs, controlled status choices and reciprocal navigation.
+- `auth-pages.tsx`: email/code/password recovery stages, resend cooldown and password confirmation.
+- `workflow-ui.tsx`: email preferences, unread notification count, breadcrumbs and collapsible Find a Wakeel.
+- `ui.tsx`, `platform.ts`, `platform-cache.ts`: accessible field errors, server validation mapping and removal of records after access is revoked.
+
+Existing authenticated WebSockets and reconnect invalidation refresh changed records. Cases and agreements keep independent lifecycle states. Email configuration is backend-only; no frontend secrets or additional production dependencies were introduced.
+
+Focused validation: two workflows in `tests/workflow-enhancements.spec.ts` passed; build/type checking and ESLint passed. Next.js reports no security update needed for 16.4.6. Actual inbox delivery is pending backend SMTP setup. No full-suite rerun was performed for this change.
+
+Run focused browser checks against the isolated backend fixture on port 8011:
+```powershell
+node scripts/browser-tests.mjs test --config playwright.focused.config.ts
+```
+See backend `docs/WORKFLOW_EMAIL_ENHANCEMENTS.md` for API, migration, email reliability, OTP security, manual setup and verification details.

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { LiveFind } from "./workflow-ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, type Chat, type ChatMessage } from "@/lib/platform";
@@ -294,6 +295,7 @@ export function ChatPage({ id }: { id?: string }) {
             conversations.
           </p>
         )}
+        <LiveFind />
         <p className="lm-sidebar-foot">
           Legal information with sources.
           <br />

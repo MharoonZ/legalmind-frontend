@@ -34,8 +34,12 @@ async function fillTerms(page: Page) {
     "Required documents": "Receipt and photographs",
     "Other terms": "Written updates",
   };
-  for (const [label, value] of Object.entries(fields))
+  const wizard = await page.getByRole("progressbar", {name:"Agreement progress"}).count();
+  for (const [label, value] of Object.entries(fields)) {
+    if (wizard && ["Fees", "User responsibilities"].includes(label)) await page.getByRole("button", {name:"Continue",exact:true}).click();
     await page.getByLabel(label, { exact: true }).fill(value);
+  }
+  if (wizard) await page.getByRole("button", {name:"Continue",exact:true}).click();
 }
 async function action(page: Page, name: string) {
   await page.getByRole("button", { name, exact: true }).click();
@@ -215,7 +219,7 @@ test("messaging, preparation, revision, mutual signing and completion", async ({
     .first()
     .click();
   await fillTerms(wakeel);
-  await wakeel.getByRole("button", { name: "Create draft" }).click();
+  await wakeel.getByRole("button", { name: "Create agreement draft" }).click();
   await expect(wakeel).toHaveURL(/\/agreements\/[a-f0-9-]+$/);
   const agreementUrl = wakeel.url();
   await action(wakeel, "send");
@@ -264,9 +268,9 @@ test("messaging, preparation, revision, mutual signing and completion", async ({
   await user.getByRole("button", { name: "Create case", exact: true }).click();
   await expect(user).toHaveURL(/\/cases\/[a-f0-9-]+$/);
   const caseUrl = user.url();
-  await user.getByLabel("Note or update").fill("Receipt ready for review.");
-  await user.getByRole("button", { name: "Add update", exact: true }).click();
-  await expect(user.getByRole("status")).toContainText("Update saved");
+  await user.getByLabel("Update or reason for change").fill("Receipt ready for review.");
+  await user.getByRole("button", { name: "Save case update", exact: true }).click();
+  await expect(user.getByRole("status")).toContainText("Case update saved");
   for (const [width, theme] of [
     [1440, "light"],
     [768, "light"],

@@ -14,6 +14,7 @@ import Link from "next/link";
 import { api, ApiError, type User } from "@/lib/platform";
 import { clearPlatformCache } from "@/lib/platform-cache";
 import { ThemeToggle } from "./theme";
+import { NotificationCount } from "./workflow-ui";
 
 type SessionState = {
   user: User | null;
@@ -199,6 +200,7 @@ export function Header() {
               onClick={() => setOpen(false)}
             >
               {title}
+              {href === "/notifications" && user && <NotificationCount />}
             </Link>
           ))}
           {user ? (

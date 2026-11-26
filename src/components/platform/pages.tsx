@@ -102,6 +102,7 @@ export default function PlatformPage({ path }: { path: string[] }) {
         key={id || "list"}
         id={id === "new" ? undefined : id}
         newAgreement={id === "new" ? third : undefined}
+        create={id === "new"}
       />
     );
   else if (page === "profile" || page === "settings")

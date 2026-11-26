@@ -1,5 +1,8 @@
 "use client";
 import {
+  createContext,
+  useContext,
+  useId,
   useCallback,
   useEffect,
   useSyncExternalStore,
@@ -8,6 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import { ApiError } from "@/lib/platform";
+const FieldErrors = createContext<Record<string, string>>({});
 import { useSession } from "./session";
 import * as cache from "@/lib/platform-cache";
 
@@ -127,20 +132,27 @@ export function Field({
   maxLength?: number;
   minLength?: number;
 }) {
+  const errors = useContext(FieldErrors),
+    id = useId();
   return (
     <label className="lm-field">
       {label}
       {rows ? (
         <textarea
           name={name}
+          aria-invalid={Boolean(errors[name])}
+          aria-describedby={errors[name] ? id : undefined}
           defaultValue={value}
           required={required}
           rows={rows}
+          minLength={minLength}
           maxLength={maxLength || 8000}
         />
       ) : (
         <input
           name={name}
+          aria-invalid={Boolean(errors[name])}
+          aria-describedby={errors[name] ? id : undefined}
           type={type}
           defaultValue={value}
           required={required}
@@ -149,6 +161,11 @@ export function Field({
           min={type === "number" ? 0 : undefined}
           step={type === "number" ? "any" : undefined}
         />
+      )}
+      {errors[name] && (
+        <small id={id} className="lm-error">
+          {errors[name]}
+        </small>
       )}
     </label>
   );
@@ -165,32 +182,57 @@ export function Form({
   className?: string;
 }) {
   const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [fields, setFields] = useState<Record<string, string>>({});
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
+    const form = e.currentTarget;
+    const invalid: Record<string, string> = {};
+    let first:
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | undefined;
+    for (const element of Array.from(form.elements)) {
+      if (
+        (element instanceof HTMLInputElement ||
+          element instanceof HTMLTextAreaElement ||
+          element instanceof HTMLSelectElement) &&
+        !element.validity.valid
+      ) {
+        invalid[element.name] = element.validationMessage;
+        first ||= element;
+      }
+    }
+    setFields(invalid);
+    if (first) {
+      first.focus();
+      setError("Please check the highlighted fields.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
       await onSubmit(new FormData(e.currentTarget));
     } catch (e) {
+      if (e instanceof ApiError) setFields(e.fields);
       setError(e instanceof Error ? e.message : "Request failed.");
     } finally {
       setBusy(false);
     }
   }
   return (
-    <form className={"lm-form " + className} onSubmit={send}>
-      {children}
-      {error && (
-        <p role="alert" className="lm-error">
-          {error}
-        </p>
-      )}
-      <button className="lm-button" disabled={busy}>
-        {busy ? "Working…" : submit}
-      </button>
-    </form>
+    <FieldErrors.Provider value={fields}>
+      <form noValidate className={"lm-form " + className} onSubmit={send}>
+        {children}
+        {error && (
+          <p role="alert" className="lm-error">
+            {error}
+          </p>
+        )}
+        <button className="lm-button" disabled={busy}>
+          {busy ? "Working…" : submit}
+        </button>
+      </form>
+    </FieldErrors.Provider>
   );
 }
 export const text = (form: FormData, name: string) =>

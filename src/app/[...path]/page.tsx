@@ -38,6 +38,7 @@ export default async function Page({
     (name === "agreements" && ["new", "request"].includes(id)) ||
     (name === "cases" && id === "new");
   const valid =
+    (path.length === 2 && name === "cases" && id === "new") ||
     (path.length === 1 && known.includes(name)) ||
     (path.length === 2 && resource && uuid.test(id)) ||
     (path.length === 3 && creation && uuid.test(third)) ||

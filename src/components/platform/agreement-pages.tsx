@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { AgreementWizard } from "./agreement-wizard";
+import { Breadcrumbs } from "./workflow-ui";
 import {
   api,
   date,
@@ -23,7 +24,7 @@ import {
   useData,
 } from "./ui";
 
-const termFields: [keyof Terms, string][] = [
+export const termFields: [keyof Terms, string][] = [
   ["title", "Contract title"],
   ["description", "Description and purpose"],
   ["scope", "Scope of work"],
@@ -116,35 +117,20 @@ export function NewAgreement({
   conversationId: string;
   preparationId?: string;
 }) {
-  const router = useRouter();
   return (
-    <>
-      <Heading title="Prepare an agreement">
-        <p>
-          Complete the terms your client will review. Each revision is retained.
-        </p>
-      </Heading>
-      <Form
-        className="lm-card"
-        submit="Create draft"
-        onSubmit={async (form) => {
-          const a = await api<Agreement>("/agreements", {
-            conversation_id: conversationId,
-            preparation_id: preparationId || null,
-            terms: parseTerms(form),
-          });
-          router.push("/agreements/" + a.id);
-        }}
-      >
-        <TermFields />
-      </Form>
-    </>
+    <AgreementWizard
+      conversationId={conversationId}
+      preparationId={preparationId}
+    />
   );
 }
 export function Agreements() {
   const { user } = useSession(),
     agreements = useData<Agreement[]>("/agreements"),
-    requests = useData<Preparation[]>("/preparations");
+    requests = useData<Preparation[]>("/preparations"),
+    drafts = useData<{ conversation_id: string; terms: Partial<Terms> }[]>(
+      user?.role === "wakeel" ? "/agreement-drafts" : null,
+    );
   return (
     <>
       <Heading title="Your agreements">
@@ -152,6 +138,18 @@ export function Agreements() {
           Track preparation requests, review proposals, and manage signed work.
         </p>
       </Heading>
+      {!!drafts.data?.length && (
+        <section className="lm-card">
+          <h2>Resume a draft</h2>
+          {drafts.data.map((d) => (
+            <p key={d.conversation_id}>
+              <Link href={"/agreements/new/" + d.conversation_id}>
+                {d.terms.title || "Untitled agreement"}
+              </Link>
+            </p>
+          ))}
+        </section>
+      )}
       <h2>Preparation requests</h2>
       <State error={requests.error} loading={!requests.data} />
       <More {...requests} />
@@ -166,6 +164,28 @@ export function Agreements() {
             </Link>
             {user?.role === "wakeel" &&
               p.status === "PREPARATION_REQUESTED" && (
+                <Form
+                  submit="Respond to request"
+                  onSubmit={async (f) => {
+                    await api("/preparations/" + p.id + "/actions", {
+                      action: text(f, "action"),
+                      reason: text(f, "reason"),
+                    });
+                    await requests.reload();
+                  }}
+                >
+                  <label className="lm-field">
+                    Decision
+                    <select name="action">
+                      <option value="accept">Accept preparation</option>
+                      <option value="decline">Decline preparation</option>
+                    </select>
+                  </label>
+                  <Field name="reason" label="Reason" minLength={5} />
+                </Form>
+              )}
+            {user?.role === "wakeel" &&
+              ["PREPARATION_REQUESTED", "ACCEPTED"].includes(p.status) && (
                 <Link
                   className="lm-button"
                   href={"/agreements/new/" + p.conversation_id + "/" + p.id}
@@ -270,7 +290,28 @@ export function AgreementDetail({ id }: { id: string }) {
     )
       actions.push("sign");
     if (wakeel && s === "ACTIVE") actions.push("amend");
-    if (s === "ACTIVE") actions.push("request_closure");
+    if (s === "ACTIVE") actions.push("request_closure", "request_termination");
+    if (
+      s === "TERMINATION_PENDING" &&
+      !item.acceptances?.some(
+        (a) =>
+          a.kind === "termination" &&
+          a.version === item.active_version &&
+          a.user_id === user?.id,
+      )
+    )
+      actions.push("confirm_termination");
+    if (
+      [
+        "COMPLETED",
+        "CANCELLED",
+        "TERMINATED",
+        "EXPIRED",
+        "WITHDRAWN",
+        "DECLINED",
+      ].includes(s)
+    )
+      actions.push("archive");
     if (
       s === "CLOSURE_REQUESTED" &&
       !item.acceptances?.some(
@@ -294,9 +335,7 @@ export function AgreementDetail({ id }: { id: string }) {
   }
   return (
     <>
-      <Link className="lm-back" href="/agreements">
-        ← Your agreements
-      </Link>
+      <Breadcrumbs section="agreements" title={item?.title} />
       <State error={record.error} loading={!item} />
       {item && (
         <>
@@ -331,10 +370,46 @@ export function AgreementDetail({ id }: { id: string }) {
                 </select>
               </label>
               {version && <TermsView version={version} />}
+              {version && version.number > 1 && (
+                <details className="lm-version-diff">
+                  <summary>Changes from the previous version</summary>
+                  {termFields
+                    .filter(
+                      ([key]) =>
+                        item.versions?.find(
+                          (v) => v.number === version.number - 1,
+                        )?.terms[key] !== version.terms[key],
+                    )
+                    .map(([key, title]) => (
+                      <div key={key}>
+                        <strong>{title}</strong>
+                        <p>
+                          <del>
+                            {item.versions?.find(
+                              (v) => v.number === version.number - 1,
+                            )?.terms[key] || "Not specified"}
+                          </del>
+                        </p>
+                        <p>
+                          <ins>{version.terms[key] || "Not specified"}</ins>
+                        </p>
+                      </div>
+                    ))}
+                </details>
+              )}
             </section>
             <aside className="lm-stack">
               <section className="lm-card">
                 <h2>Next steps</h2>
+                {item.expires_on && <p>Signed term ends: {item.expires_on}</p>}
+                {[
+                  "TERMINATION_PENDING",
+                  "TERMINATED",
+                  "EXPIRED",
+                  "ARCHIVED",
+                ].includes(item.status) && (
+                  <p>Related cases keep their own status.</p>
+                )}
                 <div className="lm-actions">
                   {actions.map((a) => (
                     <button
@@ -386,6 +461,9 @@ export function AgreementDetail({ id }: { id: string }) {
                       "amend",
                       "withdraw",
                       "dispute",
+                      "request_termination",
+                      "confirm_termination",
+                      "archive",
                     ].includes(mode) && (
                       <Field
                         name="reason"
@@ -450,7 +528,20 @@ export function AgreementDetail({ id }: { id: string }) {
                   <p className="lm-note">No signatures yet.</p>
                 )}
               </section>
-              {item.active_version && (
+              {!!item.cases?.length && (
+                <section className="lm-card">
+                  <h2>Related cases</h2>
+                  {item.cases.map((c) => (
+                    <CardLink
+                      key={c.id}
+                      href={"/cases/" + c.id}
+                      title={c.title}
+                      status={c.status}
+                    />
+                  ))}
+                </section>
+              )}
+              {item.status !== "DRAFT" && (
                 <Link
                   className="lm-button secondary"
                   href={"/cases/new/" + item.id}
@@ -497,7 +588,12 @@ export function AgreementDetail({ id }: { id: string }) {
                   {label(e.from_status)} → {label(e.to_status)}
                 </p>
                 {e.reason && <p className="lm-prose">{e.reason}</p>}
-                <small>{date(e.created_at)}</small>
+                <small>
+                  {e.action === "expire"
+                    ? "System"
+                    : item.people?.[e.actor_id] || "Participant"}{" "}
+                  · {date(e.created_at)}
+                </small>
               </div>
             ))}
           </section>

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, type User } from "@/lib/platform";
 import { useSession } from "./session";
@@ -95,50 +95,147 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   );
 }
 export function ResetPage({ forgot = false }: { forgot?: boolean }) {
-  const [done, setDone] = useState(false);
-  if (forgot)
-    return (
-      <section className="lm-auth">
-        <h1>Recover your account</h1>
-        <p>
-          Contact your LegalMind administrator to verify your identity and
-          request a private password reset link. Reset links expire after 30
-          minutes.
-        </p>
-        <Link href="/login">Back to login</Link>
-      </section>
+  const [stage, setStage] = useState(forgot ? "email" : "password"),
+    [email, setEmail] = useState("");
+  const [challenge, setChallenge] = useState(""),
+    [token, setToken] = useState(""),
+    [cooldown, setCooldown] = useState(0);
+  const [notice, setNotice] = useState(""),
+    [error, setError] = useState(""),
+    [resending, setResending] = useState(false);
+  useEffect(() => {
+    if (!cooldown) return;
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+  async function sendCode(address: string) {
+    const result = await api<{ challenge_id: string; message: string }>(
+      "/auth/forgot-password",
+      { email: address },
     );
+    setEmail(address);
+    setChallenge(result.challenge_id);
+    setCooldown(60);
+    setNotice(result.message);
+    setStage("code");
+  }
   return (
     <section className="lm-auth">
-      <h1>Choose a new password</h1>
-      {done ? (
-        <p>
-          Your password has been reset. <Link href="/login">Log in</Link>
+      <h1>{stage === "done" ? "Password updated" : "Recover your account"}</h1>
+      {notice && (
+        <p role="status" className="lm-banner">
+          {notice}
         </p>
-      ) : (
+      )}
+      {stage === "email" && (
+        <Form
+          submit="Send reset code"
+          onSubmit={async (f) => sendCode(text(f, "email"))}
+        >
+          <Field name="email" label="Email address" type="email" />
+        </Form>
+      )}
+      {stage === "code" && (
+        <>
+          <p>
+            Enter the six-digit code sent to {email}. It expires five minutes
+            after your request.
+          </p>
+          <Form
+            submit="Verify code"
+            onSubmit={async (f) => {
+              const result = await api<{ token: string }>("/auth/verify-otp", {
+                email,
+                challenge_id: challenge,
+                otp: text(f, "otp"),
+              });
+              setToken(result.token);
+              setNotice("");
+              setStage("password");
+            }}
+          >
+            <Field
+              name="otp"
+              label="Six-digit code"
+              minLength={6}
+              maxLength={6}
+            />
+          </Form>
+          <button
+            className="lm-link"
+            disabled={cooldown > 0 || resending}
+            onClick={() => {
+              setError("");
+              setResending(true);
+              void sendCode(email)
+                .catch((e) => setError(e.message))
+                .finally(() => setResending(false));
+            }}
+          >
+            {cooldown
+              ? "Resend in " + cooldown + "s"
+              : resending
+                ? "Sending…"
+                : "Resend code"}
+          </button>
+          <button
+            className="lm-link"
+            onClick={() => {
+              setStage("email");
+              setNotice("");
+            }}
+          >
+            Use another email
+          </button>
+          {error && (
+            <p role="alert" className="lm-error">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+      {stage === "password" && (
         <Form
           submit="Reset password"
           onSubmit={async (f) => {
-            const token = new URLSearchParams(
-              window.location.hash.slice(1),
-            ).get("token");
-            if (!token)
-              throw new Error(
-                "Open the reset link provided by your administrator.",
-              );
-            await api("/auth/reset", { token, password: text(f, "password") });
-            history.replaceState(null, "", "/reset-password");
-            setDone(true);
+            const password = text(f, "password");
+            if (password !== text(f, "confirm_password"))
+              throw new Error("The passwords do not match.");
+            const resetToken =
+              token ||
+              new URLSearchParams(window.location.hash.slice(1)).get("token");
+            if (!resetToken)
+              throw new Error("Request and verify a reset code first.");
+            await api("/auth/reset", { token: resetToken, password });
+            history.replaceState(
+              null,
+              "",
+              forgot ? "/forgot-password" : "/reset-password",
+            );
+            setToken("");
+            setStage("done");
+            setNotice("All previous sessions have been signed out.");
           }}
         >
           <Field
-            label="New password (at least 6 characters)"
             name="password"
+            label="New password"
             type="password"
             minLength={6}
+            maxLength={128}
+          />
+          <Field
+            name="confirm_password"
+            label="Confirm password"
+            type="password"
+            minLength={6}
+            maxLength={128}
           />
         </Form>
       )}
+      <p>
+        <Link href="/login">Back to login</Link>
+      </p>
     </section>
   );
 }
