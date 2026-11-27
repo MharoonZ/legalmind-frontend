@@ -2097,7 +2097,9 @@ export function InviteLanding() {
       else found = sessionStorage.getItem(INVITE_KEY) || "";
     } catch {}
     if (window.location.hash) history.replaceState(null, "", window.location.pathname);
-    setToken(found);
+    // Deferred: the token only exists in the browser, after hydration.
+    const timer = setTimeout(() => setToken(found), 0);
+    return () => clearTimeout(timer);
   }, []);
   async function respond(action: "accept" | "decline", reason = "") {
     setError("");

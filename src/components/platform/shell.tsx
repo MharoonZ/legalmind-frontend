@@ -187,11 +187,9 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
 
 function AppShell({ children }: { children: ReactNode }) {
   const { user } = useSession();
-  const path = usePathname();
   const [open, setOpen] = useState(false);
   const counts = useData<Counts>(user ? "/notifications/count" : null);
-  // Close the drawer after navigation and on Escape.
-  useEffect(() => setOpen(false), [path]);
+  // The drawer closes when a link is chosen (onNavigate) and on Escape.
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
@@ -236,14 +234,13 @@ function PublicShell({ children, pending }: { children: ReactNode; pending: bool
   const { user } = useSession();
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [path]);
   return (
     <div className={"lm-root lm-public" + (pending ? " pending" : "")}>
       <header className="lm-public-header" data-open={open}>
         <Link className="lm-brand" href="/">
           <Logo />
         </Link>
-        <nav className="lm-public-nav" id="public-navigation" aria-label="Main navigation">
+        <nav className="lm-public-nav" id="public-navigation" aria-label="Main navigation" onClick={() => setOpen(false)}>
           <Link href="/ask" aria-current={isCurrent(path, "/ask") ? "page" : undefined}>
             AI assistant
           </Link>

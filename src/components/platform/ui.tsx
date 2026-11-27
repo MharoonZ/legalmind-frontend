@@ -886,12 +886,11 @@ export function ConfirmDialog({
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (open) {
-      setText("");
-      setError("");
-    }
-  }, [open]);
+  const close = () => {
+    setText("");
+    setError("");
+    onClose();
+  };
   const minimum = reason?.required ? reason.minLength || 5 : 0;
   async function confirm() {
     if (busy) return;
@@ -903,7 +902,7 @@ export function ConfirmDialog({
     setError("");
     try {
       await onConfirm(text.trim());
-      onClose();
+      close();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -913,11 +912,11 @@ export function ConfirmDialog({
   return (
     <Dialog
       open={open}
-      onClose={busy ? () => {} : onClose}
+      onClose={busy ? () => {} : close}
       title={title}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="secondary" onClick={close} disabled={busy}>
             Cancel
           </Button>
           <Button variant={danger ? "danger-solid" : "primary"} busy={busy} onClick={() => void confirm()}>

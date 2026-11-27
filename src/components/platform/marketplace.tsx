@@ -439,32 +439,3 @@ export function HireForm({ wakeelId }: { wakeelId: string }) {
     </>
   );
 }
-
-/**
- * TEMPORARY compatibility export: agreement-pages.tsx still re-exports this
- * until the agreements screens define their own PreparationForm. Remove then.
- */
-export function PreparationForm({ conversationId }: { conversationId: string }) {
-  const router = useRouter();
-  return (
-    <>
-      <PageHeader title="Request a service agreement" subtitle="Describe what the agreement should cover. Your Wakeel prepares it for your review." />
-      <Card>
-        <Form
-          submit="Send request"
-          onSubmit={async (form) => {
-            await api("/preparations", {
-              conversation_id: conversationId,
-              title: text(form, "title"),
-              requirements: text(form, "requirements"),
-            });
-            router.push("/agreements");
-          }}
-        >
-          <Field label="Request title" name="title" minLength={3} maxLength={180} />
-          <Field label="Requirements and background" name="requirements" rows={6} minLength={10} />
-        </Form>
-      </Card>
-    </>
-  );
-}

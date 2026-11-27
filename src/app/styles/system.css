@@ -286,7 +286,7 @@ button.lm-list-item { width: 100%; border-left: 0; border-right: 0; border-top: 
 .lm-segmented button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); }
 
 /* ------------------------------------------------------------ overlays */
-dialog.lm-dialog { padding: 0; border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface); color: var(--text); box-shadow: var(--shadow-3); width: min(520px, calc(100vw - 24px)); max-height: min(86dvh, 760px); overflow: hidden; }
+dialog.lm-dialog { margin: auto; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface); color: var(--text); box-shadow: var(--shadow-3); width: min(520px, calc(100vw - 24px)); max-height: min(86dvh, 760px); overflow: hidden; }
 dialog.lm-dialog.wide { width: min(760px, calc(100vw - 24px)); }
 dialog.lm-dialog[open] { display: flex; flex-direction: column; animation: lm-dialog-in var(--slow) var(--ease) both; }
 dialog.lm-dialog::backdrop { background: rgb(15 18 24 / 46%); backdrop-filter: blur(2px); animation: lm-fade var(--slow) var(--ease) both; }
@@ -377,6 +377,7 @@ details.lm-accordion > .lm-accordion-body { padding: 0 14px 14px; animation: lm-
   .lm-toasts { right: 16px; left: 16px; bottom: 16px; width: auto; }
   .lm-form-actions > .lm-button { flex: 1 1 auto; }
   .lm-bubble { max-width: 88%; }
+  .lm-choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lm-otp { gap: 6px; }
   .lm-otp input { width: 42px; height: 50px; }
   .lm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

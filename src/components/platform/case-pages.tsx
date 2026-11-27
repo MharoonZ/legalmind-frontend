@@ -1715,6 +1715,16 @@ function Finance({ row, userId, reload }: { row: Case; userId: string; reload: (
   const currency = row.currency || "PKR";
   const feeOpenForDecision = !["DRAFT", "REJECTED", "CANCELLED", "CLOSED", "COMPLETED", "DISMISSED", "RESOLVED"].includes(row.status);
   const details = row.details || {};
+  // Terms of the fee currently in force; before any agreement, the original proposal.
+  const current = fees.find((fee) => fee.status === "ACCEPTED");
+  const terms = current
+    ? { advance: current.advance, schedule: current.schedule, expenses: current.expenses, notes: current.note }
+    : {
+        advance: details.advance_payment,
+        schedule: details.payment_schedule,
+        expenses: details.expenses,
+        notes: details.payment_notes,
+      };
   async function decideFee(fee: CaseFee, action: "accept" | "reject", note = "") {
     await api(`/cases/${row.id}/fees/${fee.id}/decision`, { action, note });
     await reload();
@@ -1744,14 +1754,14 @@ function Finance({ row, userId, reload }: { row: Case; userId: string; reload: (
           value={agreed != null ? <StatusBadge status={row.payment_status || "UNPAID"} /> : "—"}
         />
       </div>
-      {(details.payment_schedule || details.expenses || details.payment_notes || details.advance_payment) && (
-        <Card title="Payment terms">
+      {(terms.advance || terms.schedule || terms.expenses || terms.notes) && (
+        <Card title={current ? "Agreed payment terms" : "Proposed payment terms"}>
           <KeyValue
             items={[
-              ["Advance payment", details.advance_payment && money(details.advance_payment, currency)],
-              ["Payment schedule", details.payment_schedule && <span className="lm-prose">{details.payment_schedule}</span>],
-              ["Additional expenses", details.expenses && <span className="lm-prose">{details.expenses}</span>],
-              ["Payment notes", details.payment_notes && <span className="lm-prose">{details.payment_notes}</span>],
+              ["Advance payment", terms.advance && money(terms.advance, currency)],
+              ["Payment schedule", terms.schedule && <span className="lm-prose">{terms.schedule}</span>],
+              ["Additional expenses", terms.expenses && <span className="lm-prose">{terms.expenses}</span>],
+              ["Payment notes", terms.notes && <span className="lm-prose">{terms.notes}</span>],
             ]}
           />
         </Card>
