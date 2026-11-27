@@ -1,1 +1,53 @@
-/* Page-area styles: cases. Shared components live in system.css. */
+/* Page-area styles: cases, documents and calendar. Shared components live in system.css. */
+
+/* List */
+.lm-case-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lm-case-cell a { overflow-wrap: anywhere; }
+.lm-wrap { overflow-wrap: anywhere; }
+
+/* Wizard */
+.lm-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.lm-fieldset > legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 500; }
+.lm-wizard-footer { justify-content: flex-start; align-items: center; }
+.lm-review { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+
+/* Record */
+.lm-case-next { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; padding: 14px 18px; border-left: 3px solid var(--primary); }
+.lm-case-next-text { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lm-case-next-text strong { font-size: 15px; font-weight: 600; }
+.lm-case-next-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.lm-case-next + .lm-alert { margin-top: 12px; }
+.lm-case-label { font-size: 12px; font-weight: 500; color: var(--text-3); margin-bottom: 4px; }
+.lm-case-thread { height: min(640px, calc(100dvh - 300px)); min-height: 380px; overflow: hidden; }
+.lm-deadline-check { width: 16px; height: 16px; accent-color: var(--primary); flex: none; cursor: pointer; }
+.lm-done { text-decoration: line-through; color: var(--text-3); }
+
+/* Calendar agenda */
+.lm-agenda { display: flex; flex-direction: column; }
+.lm-agenda-item { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--border); min-width: 0; }
+.lm-agenda-item:last-child { border-bottom: 0; }
+.lm-agenda-item[data-done] .lm-agenda-title { text-decoration: line-through; color: var(--text-3); }
+.lm-agenda-date { flex: none; width: 52px; display: flex; flex-direction: column; align-items: center; padding: 5px 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); line-height: 1.15; }
+.lm-agenda-date span { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.lm-agenda-date strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lm-agenda-date[data-today] { border-color: var(--primary); background: var(--primary-soft); }
+.lm-agenda-date[data-today] :is(span, strong) { color: var(--primary-text); }
+.lm-agenda-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lm-agenda-title { font-weight: 500; overflow-wrap: anywhere; }
+.lm-agenda-main a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lm-agenda-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.lm-agenda-done { align-items: center; }
+.lm-agenda-done input { margin: 0; }
+.lm-agenda-overdue { color: var(--danger); }
+
+@media (max-width: 720px) {
+  .lm-case-next { padding: 14px; }
+  .lm-case-next-actions { width: 100%; }
+  .lm-case-next-actions > .lm-button { flex: 1 1 auto; }
+  .lm-case-thread { height: calc(100dvh - 250px); min-height: 340px; }
+  .lm-wizard-footer > .lm-button { flex: 0 1 auto; }
+  .lm-agenda-item { flex-wrap: wrap; padding: 12px 14px; }
+  .lm-agenda-main { flex-basis: calc(100% - 70px); }
+  .lm-agenda-tags { width: 100%; justify-content: flex-start; padding-left: 66px; }
+  .lm-table.responsive td .lm-row.end { justify-content: flex-end; }
+}

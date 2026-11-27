@@ -1,5 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { Icon } from "./icons";
 
 function subscribe(listener: () => void) {
   const storage = (event: StorageEvent) => {
@@ -16,49 +17,33 @@ function subscribe(listener: () => void) {
     window.removeEventListener("storage", storage);
   };
 }
-function current() {
+function current(): "light" | "dark" {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
+export function setTheme(next: "light" | "dark") {
+  document.documentElement.dataset.theme = next;
+  try {
+    localStorage.setItem("legalmind-theme", next);
+  } catch {}
+  window.dispatchEvent(new Event("legalmind-theme"));
+}
+/** Current theme, kept in sync across tabs and with the pre-paint script. */
+export function useTheme() {
+  return useSyncExternalStore(subscribe, current, () => "light" as const);
+}
 export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, current, () => "light");
+  const theme = useTheme();
+  const label =
+    theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
   return (
     <button
-      className="lm-theme-toggle"
+      className="lm-icon-button lm-theme-toggle"
       type="button"
-      aria-label={
-        theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
-      }
+      aria-label={label}
       title={theme === "dark" ? "Light mode" : "Dark mode"}
-      onClick={() => {
-        const next = theme === "dark" ? "light" : "dark";
-        document.documentElement.dataset.theme = next;
-        try {
-          localStorage.setItem("legalmind-theme", next);
-        } catch {}
-        window.dispatchEvent(new Event("legalmind-theme"));
-      }}
+      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
     >
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        aria-hidden="true"
-      >
-        {theme === "dark" ? (
-          <>
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
-          </>
-        ) : (
-          <path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" />
-        )}
-      </svg>
-      <span className="sr-only">
-        {theme === "dark" ? "Light mode" : "Dark mode"}
-      </span>
+      <Icon name={theme === "dark" ? "sun" : "moon"} size={19} />
     </button>
   );
 }

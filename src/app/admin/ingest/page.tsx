@@ -5,5 +5,9 @@ export default async function LegalIngestPage() {
   // This page has no login yet. Never render it from a hosted build or LAN URL.
   await requireLocalAdmin();
 
-  return <LegalIngestForm />;
+  return (
+    <div className="legacy-tool">
+      <LegalIngestForm />
+    </div>
+  );
 }

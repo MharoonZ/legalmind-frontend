@@ -1,5 +1,8 @@
 "use client";
 import Link from "next/link";
+import { Icon } from "@/components/platform/icons";
+
+/** Route-level boundary. Technical details are never shown to the visitor. */
 export default function Error({
   retry,
 }: {
@@ -7,13 +10,25 @@ export default function Error({
   retry: () => void;
 }) {
   return (
-    <main className="lm-container lm-empty">
-      <h1>We couldn’t open this page.</h1>
-      <p>Your saved work is still available. Try opening the page again.</p>
-      <button className="lm-button" onClick={() => retry()}>
-        Try again
-      </button>{" "}
-      <Link href="/">Return home</Link>
+    <main id="main" className="lm-fallback" role="alert">
+      <div>
+        <span className="lm-empty-icon lm-reset-icon" style={{ color: "var(--danger)", background: "var(--danger-soft)" }}>
+          <Icon name="alert" size={20} />
+        </span>
+        <h1>We couldn’t open this page</h1>
+        <p>
+          Something went wrong while loading it. Your saved work is not
+          affected. Please try again.
+        </p>
+        <div className="lm-row">
+          <button className="lm-button" onClick={() => retry()}>
+            Try again
+          </button>
+          <Link className="lm-button secondary" href="/">
+            Go to homepage
+          </Link>
+        </div>
+      </div>
     </main>
   );
 }

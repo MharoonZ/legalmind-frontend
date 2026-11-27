@@ -1,1 +1,51 @@
-/* Page-area styles: workspace. Shared components live in system.css. */
+/* Page-area styles: dashboard, Wakeel directory, hiring, workspaces and messages. */
+.lm-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); flex: none; }
+.lm-dot[data-off="true"] { background: transparent; }
+.lm-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lm-quick .lm-button { justify-content: flex-start; white-space: normal; text-align: left; height: auto; min-height: 40px; padding: 8px 12px; line-height: 1.3; }
+.lm-date-chip { flex: none; width: 44px; padding: 5px 0; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border); text-align: center; line-height: 1.15; }
+.lm-date-chip strong { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.lm-date-chip span { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); }
+
+/* Wakeel directory */
+.lm-wakeel-card { display: flex; flex-direction: column; gap: 12px; padding: 18px; height: 100%; }
+.lm-wakeel-card .lm-wakeel-head { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.lm-wakeel-card h2 { font-size: 15px; overflow-wrap: anywhere; }
+.lm-wakeel-card .lm-wakeel-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lm-profile-head { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.lm-profile-head > div { flex: 1 1 240px; min-width: 0; }
+.lm-review { padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.lm-review:last-child { border-bottom: 0; }
+.lm-directory-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.lm-directory-filters .lm-search { max-width: none; }
+
+/* Messages: two panes that fit the viewport */
+.lm-inbox { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: calc(100dvh - var(--topbar) - 150px); min-height: 420px; overflow: hidden; }
+.lm-inbox-list { border-right: 1px solid var(--border); overflow-y: auto; min-width: 0; }
+.lm-inbox-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.lm-inbox-head { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); min-height: 56px; flex: none; }
+.lm-inbox-pane > .lm-thread, .lm-inbox-pane > .lm-inbox-body { flex: 1; min-height: 0; }
+.lm-inbox-body { display: grid; place-items: center; overflow-y: auto; }
+.lm-inbox-list .lm-list-item[aria-current="true"] { background: var(--primary-soft); }
+.lm-inbox-back { display: none; }
+.lm-chat-card { height: min(62dvh, 620px); min-height: 380px; display: flex; flex-direction: column; overflow: hidden; }
+.lm-chat-card > .lm-thread { flex: 1; min-height: 0; }
+.lm-checklist li { display: flex; gap: 8px; align-items: flex-start; padding: 3px 0; font-size: 13px; }
+.lm-checklist li > svg { flex: none; margin-top: 2px; }
+
+@media (max-width: 860px) {
+  .lm-inbox { grid-template-columns: minmax(0, 1fr); height: calc(100dvh - var(--topbar) - 130px); }
+  .lm-inbox[data-open="true"] .lm-inbox-list { display: none; }
+  .lm-inbox[data-open="false"] .lm-inbox-pane { display: none; }
+  .lm-inbox-list { border-right: 0; }
+  .lm-inbox-back { display: inline-flex; }
+}
+@media (max-width: 720px) {
+  .lm-directory-filters { grid-template-columns: minmax(0, 1fr); }
+  .lm-quick { grid-template-columns: minmax(0, 1fr); }
+}
+/* Six dashboard figures: one row on wide screens, 3x2 below, 2x3 on phones. */
+.lm-stats.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1320px) { .lm-stats.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .lm-stats.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .lm-inbox-head > .lm-avatar { display: none; } }

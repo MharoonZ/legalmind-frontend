@@ -28,6 +28,8 @@ body {
 :where(.lm-root) :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
 :where(.lm-root) :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-s); }
 :where(.lm-root) ::selection { background: var(--primary-soft); }
+.skip-link { position: fixed; left: 12px; top: 10px; z-index: 100; padding: 8px 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text); font-size: 13px; font-weight: 600; box-shadow: var(--shadow-2); transform: translateY(-160%); transition: transform var(--fast) var(--ease); }
+.skip-link:focus { transform: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------------------------------------------------------- typography */

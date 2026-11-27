@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { LiveFind } from "./workflow-ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, type Chat, type ChatMessage } from "@/lib/platform";
@@ -8,6 +7,7 @@ import type { AskResponse } from "@/lib/ask";
 import { safeSourceUrl } from "@/lib/source-url";
 import { useSession } from "./session";
 import { More, State, useData } from "./ui";
+import { Icon } from "./icons";
 
 function Answer({ result }: { result: AskResponse }) {
   return (
@@ -242,8 +242,16 @@ export function ChatPage({ id }: { id?: string }) {
         onClick={() => setSidebar(!sidebar)}
         aria-expanded={sidebar}
       >
+        <Icon name="message" size={16} />
         Conversations
       </button>
+      {sidebar && (
+        <button
+          className="lm-chat-scrim"
+          aria-label="Close conversations"
+          onClick={() => setSidebar(false)}
+        />
+      )}
       <aside className={"lm-chat-sidebar " + (sidebar ? "open" : "")}>
         <div className="lm-sidebar-head">
           <h2>Your conversations</h2>
@@ -295,7 +303,14 @@ export function ChatPage({ id }: { id?: string }) {
             conversations.
           </p>
         )}
-        <LiveFind />
+        <Link className="lm-chat-find" href="/wakeels">
+          <Icon name="scale" size={17} />
+          <span>
+            <strong>Need professional advice?</strong>
+            Browse verified Wakeels
+          </span>
+          <Icon name="chevronRight" size={15} />
+        </Link>
         <p className="lm-sidebar-foot">
           Legal information with sources.
           <br />
@@ -327,7 +342,9 @@ export function ChatPage({ id }: { id?: string }) {
               Retry conversation title
             </button>
           ) : (
-            <span className="lm-badge">Legal assistant</span>
+            <span className="lm-badge" data-tone="primary">
+              Legal assistant
+            </span>
           )}
         </div>
         {user && !id && messages.length > 0 && (
@@ -367,7 +384,9 @@ export function ChatPage({ id }: { id?: string }) {
             )}
             {!messages.length && !busy && !retry && (
               <div className="lm-chat-welcome">
-                <span className="lm-seal">§</span>
+                <span className="lm-seal" aria-hidden="true">
+                  <Icon name="scale" size={22} />
+                </span>
                 <h2>Start with your question.</h2>
                 <p>
                   Describe what happened, or ask about a law or section. You can
@@ -380,7 +399,7 @@ export function ChatPage({ id }: { id?: string }) {
                   ].map((q) => (
                     <button key={q} onClick={() => setQuestion(q)}>
                       {q}
-                      <span>↗</span>
+                      <Icon name="arrowRight" size={15} />
                     </button>
                   ))}
                 </div>
@@ -471,7 +490,7 @@ export function ChatPage({ id }: { id?: string }) {
             className="lm-button"
             disabled={busy || !question.trim() || loading}
           >
-            Send <span aria-hidden="true">↑</span>
+            Send <Icon name="send" size={15} />
           </button>
           <p>Enter to send · Shift + Enter for a new line</p>
         </form>

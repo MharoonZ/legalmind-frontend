@@ -1,1 +1,20 @@
-/* Page-area styles: account. Shared components live in system.css. */
+/* Account and administration screens. Shared components live in system.css. */
+.lm-notification .lm-unread-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+.lm-notification[data-unread="true"] .lm-unread-dot { background: var(--primary); }
+.lm-notification[data-unread="true"] .lm-list-title { font-weight: 600; color: var(--text); }
+.lm-notification[data-unread="false"] .lm-list-title { color: var(--text-2); font-weight: 400; }
+.lm-notification .lm-list-title { white-space: normal; overflow-wrap: anywhere; }
+.lm-review { align-items: flex-start; }
+.lm-settings { max-width: 760px; }
+.lm-toggle-row { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease); }
+.lm-toggle-row:hover { border-color: var(--border-strong); }
+.lm-toggle-row:has(input:checked) { background: var(--surface-2); }
+.lm-admin-row { align-items: flex-start; flex-wrap: wrap; }
+.lm-admin-row > .lm-list-main { flex: 1 1 320px; }
+.lm-admin-row .lm-list-title { white-space: normal; overflow-wrap: anywhere; }
+.lm-admin-message { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.lm-admin-message small { display: block; font-size: 12px; color: var(--text-3); margin-bottom: 3px; }
+@media (max-width: 720px) {
+  .lm-admin-row > .lm-row { width: 100%; }
+  .lm-admin-row > .lm-row > .lm-button { flex: 1 1 auto; }
+}

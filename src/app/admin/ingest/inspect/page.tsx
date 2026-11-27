@@ -6,5 +6,9 @@ export default async function InspectorPage({ searchParams }: {
 }) {
   await requireLocalAdmin();
   const { file } = await searchParams;
-  return <PdfInspector initialFileId={typeof file === "string" ? file : ""} />;
+  return (
+    <div className="legacy-tool">
+      <PdfInspector initialFileId={typeof file === "string" ? file : ""} />
+    </div>
+  );
 }

@@ -1,489 +1,470 @@
 "use client";
+/** Public Wakeel directory, Wakeel profile and the hiring request form. */
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   api,
-  date,
+  CASE_CATEGORIES,
+  day,
   type Conversation,
-  type Message,
+  type HiringRequest,
   type Wakeel,
-  type Preparation,
 } from "@/lib/platform";
 import { useSession } from "./session";
-import { ConnectionStatus } from "./realtime";
-import { updateData, readConversation } from "@/lib/platform-cache";
+import { UploadDialog } from "./documents-ui";
+import { Icon } from "./icons";
 import {
-  More,
-  CardLink,
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  DataState,
+  EmptyState,
   Field,
   Form,
-  Heading,
-  State,
+  KeyValue,
+  More,
+  optional,
+  PageHeader,
+  SearchInput,
+  Skeleton,
+  Stars,
   text,
+  useAction,
   useData,
+  useDebounced,
+  useToast,
 } from "./ui";
 
-export function Wakeels({ id }: { id?: string }) {
-  const [search, setSearch] = useState("");
-  const list = useData<Wakeel[]>(id ? null : "/wakeels" + search);
-  const profile = useData<Wakeel>(id ? "/wakeels/" + id : null);
+const REVIEW_KIND: Record<string, string> = {
+  agreement: "Agreement review",
+  case: "Case rating",
+  engagement: "Engagement rating",
+};
+const years = (n: number) => `${n} year${n === 1 ? "" : "s"} of experience`;
+
+function Rating({ wakeel }: { wakeel: Wakeel }) {
+  return wakeel.review_count && wakeel.rating ? (
+    <span className="lm-row nowrap lm-small" style={{ gap: 6 }}>
+      <Stars value={wakeel.rating} />
+      <span className="lm-strong lm-num">{wakeel.rating.toFixed(1)}</span>
+      <span className="lm-subtle">
+        ({wakeel.review_count} review{wakeel.review_count === 1 ? "" : "s"})
+      </span>
+    </span>
+  ) : (
+    <span className="lm-small lm-subtle">No reviews yet</span>
+  );
+}
+
+function WakeelProfile({ id }: { id: string }) {
+  const profile = useData<Wakeel>("/wakeels/" + id);
   const { user } = useSession();
   const router = useRouter();
-  const [error, setError] = useState("");
-  async function contact(w: Wakeel) {
+  const { busy, run } = useAction();
+  const canHire = !user || user.role === "user";
+  async function message() {
     if (!user) {
-      router.push("/login?next=" + encodeURIComponent("/wakeels/" + w.id));
+      router.push("/login?next=" + encodeURIComponent("/wakeels/" + id));
       return;
     }
-    try {
-      const c = await api<Conversation>("/conversations", { wakeel_id: w.id });
-      router.push("/messages/" + c.id);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    const thread = await run("message", () =>
+      api<Conversation>("/conversations", { wakeel_id: id }),
+    );
+    if (thread) router.push("/messages/" + thread.id);
   }
-  if (id)
+  return (
+    <DataState
+      result={profile}
+      skeleton={
+        <div className="lm-stack loose">
+          <span className="lm-skeleton title" />
+          <span className="lm-skeleton block" style={{ height: 160 }} />
+          <Skeleton rows={3} />
+        </div>
+      }
+    >
+      {(w) => (
+        <>
+          <PageHeader
+            title={w.name}
+            breadcrumbs={[{ label: "Find a Wakeel", href: "/wakeels" }, { label: w.name }]}
+            badge={<Badge tone="success">Verified Wakeel</Badge>}
+            subtitle={[w.specialization, w.city].filter(Boolean).join(" · ")}
+            actions={
+              canHire && (
+                <>
+                  <Button variant="secondary" icon="message" busy={busy === "message"} onClick={() => void message()}>
+                    Send a message
+                  </Button>
+                  <Button
+                    icon="handshake"
+                    href={user ? "/hire/" + w.id : "/login?next=" + encodeURIComponent("/hire/" + w.id)}
+                  >
+                    Hire this Wakeel
+                  </Button>
+                </>
+              )
+            }
+          />
+          <div className="lm-split">
+            <div className="lm-stack">
+              {w.biography && (
+                <Card title="About">
+                  <p className="lm-prose">{w.biography}</p>
+                </Card>
+              )}
+              {w.qualifications && (
+                <Card title="Qualifications">
+                  <p className="lm-prose">{w.qualifications}</p>
+                </Card>
+              )}
+              {w.services && (
+                <Card title="Services">
+                  <p className="lm-prose">{w.services}</p>
+                </Card>
+              )}
+              <Card
+                title="Client reviews"
+                flush
+                actions={<Rating wakeel={w} />}
+              >
+                {w.reviews?.length ? (
+                  w.reviews.map((review) => (
+                    <article className="lm-review" key={review.id}>
+                      <div className="lm-row between">
+                        <span className="lm-row" style={{ gap: 8 }}>
+                          <Stars value={review.rating} />
+                          <Badge plain>{REVIEW_KIND[review.kind || "agreement"] || "Review"}</Badge>
+                        </span>
+                        <time className="lm-tiny lm-subtle">{day(review.created_at)}</time>
+                      </div>
+                      {review.body && (
+                        <p className="lm-prose lm-small" style={{ marginTop: 8 }}>
+                          {review.body}
+                        </p>
+                      )}
+                    </article>
+                  ))
+                ) : (
+                  <EmptyState icon="star" title="No reviews yet">
+                    Reviews are published after a client completes a case or engagement with this Wakeel.
+                  </EmptyState>
+                )}
+              </Card>
+            </div>
+            <Card title="Professional details">
+              <div className="lm-stack">
+                <div className="lm-profile-head">
+                  <Avatar name={w.name} size="large" />
+                  <div>
+                    <p className="lm-strong">{w.name}</p>
+                    <Rating wakeel={w} />
+                  </div>
+                </div>
+                <KeyValue
+                  items={[
+                    ["Specialization", w.specialization],
+                    ["Experience", years(w.experience)],
+                    ["City", w.city],
+                    ["Bar registration", w.bar_number],
+                    ["Fees", w.fees],
+                  ]}
+                />
+                {!w.fees && (
+                  <p className="lm-tiny lm-subtle">
+                    Fees are agreed per case after you discuss your matter.
+                  </p>
+                )}
+              </div>
+            </Card>
+          </div>
+        </>
+      )}
+    </DataState>
+  );
+}
+
+export function Wakeels({ id }: { id?: string }) {
+  const [name, setName] = useState("");
+  const [city, setCity] = useState("");
+  const [specialization, setSpecialization] = useState("");
+  const filters = useDebounced({ name, city, specialization }, 350);
+  const query = new URLSearchParams(
+    Object.entries({ q: filters.name.trim(), city: filters.city.trim(), specialization: filters.specialization.trim() }).filter(
+      ([, value]) => value,
+    ),
+  ).toString();
+  const list = useData<Wakeel[]>(id ? null : "/wakeels" + (query ? "?" + query : ""));
+  if (id) return <WakeelProfile id={id} />;
+  const filtered = Boolean(query);
+  return (
+    <>
+      <PageHeader
+        title="Find a Wakeel"
+        subtitle="Every professional listed here has had their bar registration verified by LegalMind."
+      />
+      <div className="lm-directory-filters" role="search">
+        <SearchInput value={name} onChange={setName} placeholder="Search by name" />
+        <SearchInput value={city} onChange={setCity} placeholder="City" />
+        <SearchInput value={specialization} onChange={setSpecialization} placeholder="Specialization" />
+      </div>
+      <DataState
+        result={list}
+        skeleton={
+          <div className="lm-grid">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <span key={i} className="lm-skeleton block" style={{ height: 190 }} />
+            ))}
+          </div>
+        }
+        empty={
+          <div className="lm-card">
+            <EmptyState
+              icon="search"
+              title={filtered ? "No Wakeels match your search" : "No verified Wakeels are listed yet"}
+              action={
+                filtered ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setName("");
+                      setCity("");
+                      setSpecialization("");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
+            >
+              {filtered
+                ? "Try a different name, city or area of practice."
+                : "Verified professionals will appear here as they join."}
+            </EmptyState>
+          </div>
+        }
+      >
+        {(rows) => (
+          <>
+            <p className="lm-small lm-subtle" style={{ marginBottom: 12 }} aria-live="polite">
+              {rows.length} verified Wakeel{rows.length === 1 ? "" : "s"}
+            </p>
+            <div className="lm-grid lm-stagger">
+              {rows.map((w) => (
+                <Link className="lm-card" key={w.id} href={"/wakeels/" + w.id}>
+                  <article className="lm-wakeel-card">
+                    <div className="lm-wakeel-head">
+                      <Avatar name={w.name} />
+                      <div className="lm-grow">
+                        <h2>{w.name}</h2>
+                        <p className="lm-small lm-muted">{w.specialization}</p>
+                      </div>
+                      <Badge tone="success">Verified</Badge>
+                    </div>
+                    <p className="lm-small lm-muted">
+                      {[w.city, years(w.experience)].filter(Boolean).join(" · ")}
+                    </p>
+                    {w.fees && <p className="lm-small lm-truncate">Fees: {w.fees}</p>}
+                    <div className="lm-wakeel-foot">
+                      <Rating wakeel={w} />
+                      <span className="lm-link lm-small">View profile</span>
+                    </div>
+                  </article>
+                </Link>
+              ))}
+            </div>
+            <More {...list} />
+          </>
+        )}
+      </DataState>
+    </>
+  );
+}
+
+const COMMUNICATION: [string, string, string][] = [
+  ["chat", "LegalMind chat", "Message securely in your workspace"],
+  ["phone", "Phone call", "Speak by phone"],
+  ["video", "Video call", "Meet online"],
+  ["in_person", "In person", "Meet at the Wakeel's office"],
+  ["email", "Email", "Correspond by email"],
+];
+
+export function HireForm({ wakeelId }: { wakeelId: string }) {
+  const wakeel = useData<Wakeel>("/wakeels/" + wakeelId);
+  const toast = useToast();
+  const [created, setCreated] = useState<HiringRequest | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploaded, setUploaded] = useState<string[]>([]);
+  const crumbs = [
+    { label: "Find a Wakeel", href: "/wakeels" },
+    { label: wakeel.data?.name || "Wakeel", href: "/wakeels/" + wakeelId },
+    { label: "Hire" },
+  ];
+  if (created)
     return (
       <>
-        <Link className="lm-back" href="/wakeels">
-          ← Find a Wakeel
-        </Link>
-        <State error={profile.error || error} loading={!profile.data} />
-        {profile.data && (
-          <div className="lm-profile-grid">
-            <section className="lm-card">
-              <span className="lm-avatar">{profile.data.name.charAt(0)}</span>
-              <h1>{profile.data.name}</h1>
-              <p>
-                {profile.data.specialization} · {profile.data.city}
-              </p>
-              <span className="lm-badge">Verified Wakeel</span>
-              <p>{profile.data.experience} years of experience</p>
-              <p>Bar registration {profile.data.bar_number}</p>
-              {(!user || user.role === "user") && (
-                <button
-                  className="lm-button"
-                  onClick={() => void contact(profile.data!)}
-                >
-                  Start a conversation
-                </button>
-              )}
-            </section>
-            <section className="lm-card">
-              <h2>Professional background</h2>
-              <p className="lm-prose">
-                {profile.data.biography ||
-                  "This Wakeel has not added a biography yet."}
-              </p>
-              <h2>Verified engagement reviews</h2>
-              {profile.data.reviews?.length ? (
-                profile.data.reviews.map((r) => (
-                  <div key={r.id} className="lm-list-item">
-                    <strong>{r.rating} / 5</strong>
-                    <p>{r.body}</p>
-                    <small>{date(r.created_at)}</small>
-                  </div>
-                ))
-              ) : (
-                <p className="lm-note">No completed engagement reviews yet.</p>
-              )}
-            </section>
+        <PageHeader title="Request sent" breadcrumbs={crumbs} />
+        <Card>
+          <div className="lm-stack">
+            <Alert tone="success" title={`Your hiring request was sent to ${wakeel.data?.name || "the Wakeel"}`}>
+              You will be notified when they respond. You can keep talking in your conversation meanwhile.
+            </Alert>
+            <p className="lm-muted">
+              Supporting documents help the Wakeel assess your matter. They are private to the two of you.
+            </p>
+            {uploaded.length > 0 && (
+              <ul className="lm-checklist">
+                {uploaded.map((name, index) => (
+                  <li key={index}>
+                    <Icon name="check" size={15} />
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="lm-form-actions">
+              <Button variant="secondary" icon="upload" onClick={() => setUploading(true)}>
+                Add supporting documents
+              </Button>
+              <Button href={"/hiring/" + created.id} iconRight="arrowRight">
+                View request
+              </Button>
+            </div>
           </div>
-        )}
+        </Card>
+        <UploadDialog
+          open={uploading}
+          onClose={() => setUploading(false)}
+          path={"/hiring-requests/" + created.id + "/documents"}
+          onDone={(file) => setUploaded((all) => [...all, file.title || file.filename])}
+        />
       </>
     );
   return (
     <>
-      <Heading title="Find the right Wakeel.">
-        <p>Connect with verified professionals for your legal needs.</p>
-      </Heading>
-      <Form
-        className="lm-filter"
-        submit="Search"
-        onSubmit={async (form) => {
-          setSearch(
-            "?" +
-              new URLSearchParams({
-                q: text(form, "q"),
-                city: text(form, "city"),
-                specialization: text(form, "specialization"),
-              }),
-          );
-        }}
-      >
-        <Field label="Name" name="q" required={false} />
-        <Field label="City" name="city" required={false} />
-        <Field label="Specialization" name="specialization" required={false} />
-      </Form>
-      <State
-        error={list.error || error}
-        loading={!list.data}
-        empty={
-          list.data?.length === 0
-            ? "No verified Wakeels match this search."
-            : undefined
-        }
+      <PageHeader
+        title="Hire a Wakeel"
+        breadcrumbs={crumbs}
+        subtitle="Describe what you need. The Wakeel can accept, decline or discuss the request with you first."
       />
-      <div className="lm-grid">
-        {list.data?.map((w) => (
-          <article className="lm-card" key={w.id}>
-            <span className="lm-avatar">{w.name.charAt(0)}</span>
-            <span className="lm-badge">Verified</span>
-            <h2>{w.name}</h2>
-            <p>{w.specialization}</p>
-            <p>
-              {w.city} · {w.experience} years
-            </p>
-            <p className="lm-note">
-              {w.review_count
-                ? w.rating?.toFixed(1) + " / 5 · " + w.review_count + " reviews"
-                : "No reviews yet"}
-            </p>
-            <Link className="lm-button secondary" href={"/wakeels/" + w.id}>
-              View profile ↗
-            </Link>
-          </article>
-        ))}
-      </div>
-      <More {...list} />
-    </>
-  );
-}
-
-export function Messages({ id }: { id?: string }) {
-  const { user } = useSession();
-  const router = useRouter();
-  const list = useData<Conversation[]>("/conversations"),
-    thread = useData<Conversation>(id ? "/conversations/" + id : null);
-  const [message, setMessage] = useState(""),
-    [reported, setReported] = useState(false),
-    [older, setOlder] = useState<NonNullable<Conversation["messages"]>>([]),
-    [moreError, setMoreError] = useState("");
-  const messages = [...older, ...(thread.data?.messages || [])].filter(
-    (m, i, all) => all.findIndex((x) => x.id === m.id) === i,
-  );
-  const messageViewport = useRef<HTMLDivElement>(null);
-  const shouldFollow = useRef(true);
-  const pendingMessage = useRef<{ body: string; request_id: string } | null>(
-    null,
-  );
-  const lastMessage = messages.at(-1)?.id;
-  useEffect(() => {
-    const node = messageViewport.current;
-    if (node && shouldFollow.current)
-      node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
-  }, [lastMessage]);
-
-  return (
-    <>
-      <Heading title="Your conversations">
-        <ConnectionStatus />
-        <Link href="/wakeels">Find a Wakeel ↗</Link>
-      </Heading>
-      <div className="lm-messaging">
-        <aside className="lm-card lm-thread-list">
-          <State error={list.error} loading={!list.data} />
-          <More {...list} />
-          {list.data?.map((c) => (
-            <Link
-              key={c.id}
-              href={"/messages/" + c.id}
-              className={c.id === id ? "selected" : ""}
-            >
-              {c.peer_name}
-              {c.unread > 0 && (
-                <span className="lm-badge">{c.unread} unread</span>
-              )}
-            </Link>
-          ))}
-          {list.data?.length === 0 && <p>No conversations yet.</p>}
-        </aside>
-        <section className="lm-card">
-          {!id ? (
-            <p className="lm-empty">Choose a conversation to read and reply.</p>
-          ) : (
-            <>
-              <State error={thread.error || moreError} loading={!thread.data} />
-              {thread.data && (
-                <>
-                  <div className="lm-panel-heading">
-                    <h2>{thread.data.peer_name}</h2>
-                    <button
-                      className="lm-link"
-                      onClick={() =>
-                        void api<{ read_at: string }>(
-                          "/conversations/" + id + "/read",
-                          {},
-                        )
-                          .then((result) =>
-                            readConversation(
-                              id!,
-                              user!.id,
-                              result.read_at,
-                              user!.id,
-                            ),
-                          )
-                          .catch((e) => setMoreError(e.message))
-                      }
-                    >
-                      Mark read
-                    </button>
-                  </div>
-                  {messages.length >= 100 && (
-                    <button
-                      className="lm-link"
-                      onClick={() =>
-                        void api<Conversation>(
-                          "/conversations/" + id + "?before=" + messages[0].id,
-                        )
-                          .then((c) =>
-                            setOlder([...(c.messages || []), ...older]),
-                          )
-                          .catch((e) => setMoreError(e.message))
-                      }
-                    >
-                      Load earlier messages
-                    </button>
-                  )}
-                  <div
-                    className="lm-human-messages"
-                    ref={messageViewport}
-                    onScroll={(e) => {
-                      const node = e.currentTarget;
-                      shouldFollow.current =
-                        node.scrollHeight - node.scrollTop - node.clientHeight <
-                        90;
-                    }}
-                  >
-                    {messages.map((m) => (
-                      <div
-                        className={
-                          m.sender_id === user?.id
-                            ? "lm-user-bubble"
-                            : "lm-peer-bubble"
-                        }
-                        key={m.id}
-                      >
-                        <p dir="auto">{m.body}</p>
-                        <small>
-                          {date(m.created_at)}
-                          {m.sender_id === user?.id && m.read_at
-                            ? " · Read"
-                            : ""}
-                        </small>
-                      </div>
+      <DataState result={wakeel} skeleton={<Skeleton rows={5} />}>
+        {(w) => (
+          <div className="lm-stack">
+            <div className="lm-card">
+              <div className="lm-list-item">
+                <Avatar name={w.name} />
+                <span className="lm-list-main">
+                  <span className="lm-list-title">{w.name}</span>
+                  <span className="lm-list-meta">
+                    {[w.specialization, w.city, years(w.experience)].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <Badge tone="success">Verified</Badge>
+              </div>
+            </div>
+            <Card title="Your request">
+              <Form
+                submit="Send hiring request"
+                onSubmit={async (form) => {
+                  const budget = optional(form, "budget");
+                  const request = await api<HiringRequest>("/hiring-requests", {
+                    wakeel_id: wakeelId,
+                    category: text(form, "category"),
+                    requirements: text(form, "requirements"),
+                    description: text(form, "description"),
+                    communication: text(form, "communication") || "chat",
+                    budget: budget === null ? null : Number(budget).toFixed(2),
+                    notes: text(form, "notes"),
+                  });
+                  toast.success("Hiring request sent.");
+                  setCreated(request);
+                }}
+                secondary={
+                  <Button variant="ghost" href={"/wakeels/" + wakeelId}>
+                    Cancel
+                  </Button>
+                }
+              >
+                <Field label="Service category" name="category" options={CASE_CATEGORIES} />
+                <Field
+                  label="Legal assistance required"
+                  name="requirements"
+                  rows={3}
+                  minLength={10}
+                  maxLength={6000}
+                  placeholder="e.g. Representation in a property boundary dispute before the civil court"
+                  hint="What do you need the Wakeel to do?"
+                />
+                <Field
+                  label="Describe your problem"
+                  name="description"
+                  rows={5}
+                  minLength={10}
+                  maxLength={8000}
+                  hint="Key facts, dates and people involved. Do not include passwords or bank PINs."
+                />
+                <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+                  <legend className="lm-small lm-strong" style={{ marginBottom: 6, padding: 0 }}>
+                    Preferred communication
+                  </legend>
+                  <div className="lm-choice-grid">
+                    {COMMUNICATION.map(([value, label, hint], index) => (
+                      <label className="lm-choice" key={value}>
+                        <input type="radio" name="communication" value={value} defaultChecked={index === 0} />
+                        {label}
+                        <small>{hint}</small>
+                      </label>
                     ))}
                   </div>
-                  <Form
-                    submit="Send message"
-                    onSubmit={async () => {
-                      if (pendingMessage.current?.body !== message)
-                        pendingMessage.current = {
-                          body: message,
-                          request_id: crypto.randomUUID(),
-                        };
-                      const sent = await api<Message>(
-                        "/conversations/" + id + "/messages",
-                        pendingMessage.current,
-                      );
-                      shouldFollow.current = true;
-                      updateData<Conversation>(
-                        "/conversations/" + id,
-                        (current) => ({
-                          ...current,
-                          messages: current.messages?.some(
-                            (m) => m.id === sent.id,
-                          )
-                            ? current.messages
-                            : [...(current.messages || []), sent],
-                        }),
-                      );
-                      pendingMessage.current = null;
-                      setMessage("");
-                    }}
-                  >
-                    <label className="lm-field">
-                      Message
-                      <textarea
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        required
-                        maxLength={8000}
-                        rows={3}
-                      />
-                    </label>
-                  </Form>
-                  <div className="lm-actions">
-                    {user?.role === "user" && (
-                      <Link
-                        className="lm-button secondary"
-                        href={"/agreements/request/" + id}
-                      >
-                        Request contract preparation
-                      </Link>
-                    )}
-                    {user?.role === "wakeel" && (
-                      <Link
-                        className="lm-button secondary"
-                        href={"/agreements/new/" + id}
-                      >
-                        Prepare a contract
-                      </Link>
-                    )}
-                  </div>
-                  <details>
-                    <summary>Report this conversation</summary>
-                    {reported ? (
-                      <p>Your report was sent for review.</p>
-                    ) : (
-                      <Form
-                        submit="Submit report"
-                        onSubmit={async (f) => {
-                          await api("/reports", {
-                            conversation_id: id,
-                            reason: text(f, "reason"),
-                          });
-                          setReported(true);
-                        }}
-                      >
-                        <Field
-                          label="Reason (at least 10 characters)"
-                          name="reason"
-                          rows={3}
-                        />
-                      </Form>
-                    )}
-                  </details>
-                </>
-              )}
-            </>
-          )}
-        </section>
-      </div>
-      <button className="lm-link" onClick={() => router.refresh()}>
-        Refresh view
-      </button>
+                </fieldset>
+                <div className="lm-form-grid">
+                  <Field
+                    label="Proposed budget (PKR)"
+                    name="budget"
+                    type="number"
+                    required={false}
+                    max={9999999999}
+                    hint="Indicative only. Fees are agreed separately for each case."
+                  />
+                </div>
+                <Field label="Additional notes" name="notes" rows={3} required={false} maxLength={4000} />
+              </Form>
+            </Card>
+          </div>
+        )}
+      </DataState>
     </>
   );
 }
 
-export function PreparationForm({
-  conversationId,
-}: {
-  conversationId: string;
-}) {
+/**
+ * TEMPORARY compatibility export: agreement-pages.tsx still re-exports this
+ * until the agreements screens define their own PreparationForm. Remove then.
+ */
+export function PreparationForm({ conversationId }: { conversationId: string }) {
   const router = useRouter();
   return (
     <>
-      <Heading title="Request contract preparation">
-        <p>
-          Describe your requirements. Your Wakeel will prepare the agreement for
-          you to review.
-        </p>
-      </Heading>
-      <Form
-        className="lm-card"
-        submit="Send preparation request"
-        onSubmit={async (f) => {
-          await api<Preparation>("/preparations", {
-            conversation_id: conversationId,
-            title: text(f, "title"),
-            requirements: text(f, "requirements"),
-          });
-          router.push("/agreements");
-        }}
-      >
-        <Field label="Request title" name="title" />
-        <Field
-          label="Requirements and background"
-          name="requirements"
-          rows={6}
-        />
-      </Form>
+      <PageHeader title="Request a service agreement" subtitle="Describe what the agreement should cover. Your Wakeel prepares it for your review." />
+      <Card>
+        <Form
+          submit="Send request"
+          onSubmit={async (form) => {
+            await api("/preparations", {
+              conversation_id: conversationId,
+              title: text(form, "title"),
+              requirements: text(form, "requirements"),
+            });
+            router.push("/agreements");
+          }}
+        >
+          <Field label="Request title" name="title" minLength={3} maxLength={180} />
+          <Field label="Requirements and background" name="requirements" rows={6} minLength={10} />
+        </Form>
+      </Card>
     </>
   );
 }
-
-export function Dashboard() {
-  const { user } = useSession();
-  const notes =
-    useData<
-      { id: string; title: string; href: string; read_at: string | null }[]
-    >("/notifications");
-  return (
-    <>
-      <Heading title={"Welcome, " + user?.name.split(" ")[0] + "."}>
-        <p>
-          {user?.role === "wakeel"
-            ? "Manage your legal practice and client work."
-            : user?.role === "admin"
-              ? "Review activity and manage platform access."
-              : "Your research, conversations, and legal work in one place."}
-        </p>
-      </Heading>
-      {user?.role === "wakeel" && (
-        <p className="lm-banner">
-          Professional verification ·{" "}
-          {user.professional?.verification || "pending"}.{" "}
-          <Link href="/profile">Manage your profile</Link>
-        </p>
-      )}
-      <div className="lm-grid">
-        <CardLink
-          href="/ask"
-          title="Legal assistant"
-          description="Ask questions and revisit your saved research."
-        />
-        <CardLink
-          href="/messages"
-          title={
-            user?.role === "wakeel" ? "Client conversations" : "Your Wakeels"
-          }
-          description="Read and respond to your messages."
-        />
-        <CardLink
-          href="/agreements"
-          title="Agreements"
-          description="Review requests, proposals, signatures, and versions."
-        />
-        <CardLink
-          href="/cases"
-          title="Cases"
-          description="Documents, important dates, and updates."
-        />
-        <CardLink
-          href="/profile"
-          title="Your profile"
-          description="Keep your account and professional details current."
-        />
-        <CardLink
-          href={user?.role === "admin" ? "/admin" : "/wakeels"}
-          title={user?.role === "admin" ? "Administration" : "Discover Wakeels"}
-          description={
-            user?.role === "admin"
-              ? "Verify professionals and review disputes."
-              : "Find a verified professional for your needs."
-          }
-        />
-      </div>
-      <section className="lm-section">
-        <div className="lm-panel-heading">
-          <h2>Recent notifications</h2>
-          <Link href="/notifications">View all</Link>
-        </div>
-        <State error={notes.error} loading={!notes.data} />
-        {notes.data?.slice(0, 5).map((n) => (
-          <Link className="lm-list-item" key={n.id} href={n.href}>
-            {n.title}
-            {!n.read_at && <span className="lm-badge">Unread</span>}
-          </Link>
-        ))}
-        {notes.data?.length === 0 && (
-          <p className="lm-note">You’re all caught up.</p>
-        )}
-      </section>
-    </>
-  );
-}
-export function HireForm(_props: { wakeelId: string }) { return null; }

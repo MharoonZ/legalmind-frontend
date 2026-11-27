@@ -428,7 +428,7 @@ export type Report = {
   messages?: Message[];
 };
 export type Admin = {
-  users: (User & { active: boolean })[];
+  users: (User & { active: boolean; created_at?: string })[];
   wakeels: NonNullable<User["professional"] & { user_id: string }>[];
   reports: Report[];
   disputes: Agreement[];
