@@ -1,1 +1,61 @@
-/* Page-area styles: agreements. Shared components live in system.css. */
+/* Agreements: document sheet, version comparison, progress rail, wizard groups. */
+
+/* Paper-like document viewer */
+.lm-ag-sheet { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); box-shadow: var(--shadow-1); padding: 40px 48px; min-width: 0; display: flex; flex-direction: column; gap: 24px; overflow-wrap: anywhere; }
+.lm-ag-sheet > header { padding-bottom: 20px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.lm-ag-sheet > header h2 { font-family: var(--font-display); font-size: 26px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.2; }
+.lm-ag-sheet h3 { font-family: var(--font-display); font-size: 16px; font-weight: 600; letter-spacing: 0; margin-bottom: 6px; }
+.lm-ag-sheet-parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.lm-ag-sheet-parties li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); min-width: 0; }
+.lm-ag-clauses { counter-reset: clause; display: flex; flex-direction: column; gap: 20px; }
+.lm-ag-clauses li { counter-increment: clause; display: grid; grid-template-columns: 30px minmax(0, 1fr); }
+.lm-ag-clauses li::before { content: counter(clause) "."; font-family: var(--font-display); font-size: 16px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.lm-ag-clauses li > * { grid-column: 2; }
+.lm-ag-clauses p { white-space: pre-wrap; line-height: 1.7; color: var(--text-2); font-size: 14.5px; }
+.lm-ag-signed-name { font-family: var(--font-display); font-style: italic; font-size: 18px; color: var(--text); }
+.lm-ag-sheet > footer { padding-top: 16px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-3); }
+.lm-ag-sheet > footer code, .lm-ag-digest code { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.lm-ag-digest { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+dialog .lm-ag-sheet { box-shadow: none; padding: 24px; }
+
+/* Version comparison */
+.lm-ag-diff { display: flex; flex-direction: column; gap: 14px; }
+.lm-ag-diff > div { display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.lm-ag-diff > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.lm-ag-diff p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; }
+.lm-ag-diff del, .lm-ag-diff ins { display: block; padding: 6px 10px; border-radius: var(--radius-s); text-decoration: none; }
+.lm-ag-diff del { background: var(--danger-soft); color: var(--danger); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.lm-ag-diff ins { background: var(--success-soft); color: var(--success); }
+
+/* Lifecycle rail */
+.lm-ag-flow { display: flex; gap: 4px; margin: 0 0 16px; padding: 0 0 4px; overflow-x: auto; scrollbar-width: none; }
+.lm-ag-flow::-webkit-scrollbar { display: none; }
+.lm-ag-flow li { flex: 1 0 auto; min-width: 84px; padding-top: 8px; border-top: 3px solid var(--surface-3); font-size: 11.5px; font-weight: 500; color: var(--text-3); white-space: nowrap; transition: border-color var(--slow) var(--ease), color var(--slow) var(--ease); }
+.lm-ag-flow li[data-state="done"] { border-top-color: color-mix(in srgb, var(--primary) 55%, var(--surface-3)); color: var(--text-2); }
+.lm-ag-flow li[data-state="current"] { border-top-color: var(--primary); color: var(--text); font-weight: 600; }
+
+/* Wizard */
+.lm-ag-group { display: flex; flex-direction: column; gap: 14px; }
+.lm-ag-group > h3 { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.lm-ag-party { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface-2); animation: lm-rise var(--base) var(--ease); }
+
+/* Lists */
+.lm-ag-request, .lm-ag-invite { flex-wrap: wrap; align-items: flex-start; }
+.lm-ag-request > .lm-list-main, .lm-ag-invite > .lm-list-main { flex: 1 1 260px; gap: 4px; }
+.lm-ag-landing { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 40px 28px; margin-top: 24px; }
+.lm-ag-landing .lm-alert { text-align: left; }
+
+@media (max-width: 720px) {
+  .lm-ag-sheet { padding: 22px 16px; gap: 18px; }
+  .lm-ag-sheet > header h2 { font-size: 21px; }
+  .lm-ag-clauses li { grid-template-columns: 24px minmax(0, 1fr); }
+  .lm-ag-party { padding: 12px; }
+  .lm-ag-landing { padding: 28px 16px; }
+  .lm-ag-request > .lm-row, .lm-ag-invite > .lm-row { width: 100%; }
+}
+@media print {
+  .lm-sidebar, .lm-topbar, .lm-public-header, .lm-page-header, .lm-breadcrumbs, .lm-tabs, .lm-ag-flow, .lm-alert, .lm-split > aside, .lm-toasts { display: none !important; }
+  .lm-app { display: block; }
+  .lm-page { padding: 0; max-width: none; }
+  .lm-ag-sheet { border: 0; box-shadow: none; padding: 0; }
+}

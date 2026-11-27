@@ -29,7 +29,6 @@ import { useSession } from "./session";
 import { Icon } from "./icons";
 import {
   Alert,
-  Badge,
   Button,
   Card,
   CardLink,
@@ -1077,5 +1076,3 @@ export function AgreementDetail({ id }: { id: string }) {
     <ServiceDetail item={record.data} reload={record.reload} />
   );
 }
-// Re-exported for screens that only need a compact status chip list.
-export { Badge };

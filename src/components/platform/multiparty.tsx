@@ -1079,7 +1079,6 @@ export function MultiPartyWizard({ relationshipId }: { relationshipId?: string }
               : error.message,
           );
         } else setFormError(errorMessage(error));
-        throw error;
       }
     });
   }
@@ -1359,8 +1358,8 @@ function explain(item: Agreement, mine: Party | undefined, creator: boolean) {
       return "";
   }
 }
-type Mode = { name: string; title: string; text: ReactNode; confirm: string; danger?: boolean; reason?: "required" | "optional" };
-const MODES: Record<string, Omit<Mode, "name">> = {
+type Mode = { title: string; text: ReactNode; confirm: string; danger?: boolean; reason?: "required" | "optional" };
+const MODES: Record<string, Mode> = {
   send: {
     title: "Send for review?",
     text: "Each party is emailed an invitation. They see the agreement only after accepting it with the invited email address.",
@@ -2115,8 +2114,9 @@ export function InviteLanding() {
         router.replace("/agreements/" + response.agreement_id);
       } else setDeclined(true);
     } catch (e) {
+      // Accept shows the problem inline; the decline dialog shows it itself.
+      if (action === "decline") throw e;
       setError(errorMessage(e));
-      throw e;
     }
   }
   const next = "?next=" + encodeURIComponent("/agreements/invite");
@@ -2179,7 +2179,7 @@ export function InviteLanding() {
             </Button>
             <Button
               busy={busy === "accept"}
-              onClick={() => void run("accept", () => respond("accept")).catch(() => {})}
+              onClick={() => void run("accept", () => respond("accept"))}
             >
               Accept invitation
             </Button>
