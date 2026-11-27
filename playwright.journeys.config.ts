@@ -20,6 +20,8 @@ export default defineConfig({
     trace: "off",
     actionTimeout: 15000,
     navigationTimeout: 30000,
+    // Optional: point at an existing Chromium instead of the downloaded test browser.
+    launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {

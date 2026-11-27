@@ -158,3 +158,22 @@ Run focused browser checks against the isolated backend fixture on port 8011:
 node scripts/browser-tests.mjs test --config playwright.focused.config.ts
 ```
 See backend `docs/WORKFLOW_EMAIL_ENHANCEMENTS.md` for API, migration, email reliability, OTP security, manual setup and verification details.
+
+## Platform overhaul (November 2026)
+
+The product now runs on one design system (`src/app/styles/tokens.css`, `system.css`, `shell.css`) and a
+shared component kit (`src/components/platform/ui.tsx`). The full write-up — architecture, design system,
+API, workflows, password reset, error handling, measurements and limitations — is in the backend repository
+at `docs/PLATFORM_OVERHAUL.md`.
+
+Browser journeys use an isolated backend (temporary SQLite, no email sent):
+
+```bash
+# in legalmind-backend
+python -m uvicorn tests.platform_server:app --port 8011
+# in legalmind-frontend
+npm run test:setup
+npm run test:journeys
+```
+
+Set `PW_CHROMIUM=/path/to/chromium` to use an existing browser instead of the downloaded one.
