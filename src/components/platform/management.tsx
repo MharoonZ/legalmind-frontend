@@ -449,3 +449,4 @@ export function Administration() {
     </>
   );
 }
+export function Settings() { return <Profile settings />; }

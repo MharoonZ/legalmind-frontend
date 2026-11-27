@@ -100,18 +100,22 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
             seen.add(event.id);
             if (seen.size > 1024) seen.delete(seen.values().next().value!);
           }
-          if (event.type === "message.created")
+          if (event.type === "message.created") {
             receiveMessage(
               event.message as Message & { conversation_id: string },
               event.unread,
             );
-          else if (event.type === "conversation.read")
+            invalidate(["/notifications/count", "/dashboard"]);
+          } else if (event.type === "conversation.read") {
             readConversation(
               event.conversation_id,
               event.reader_id,
               event.read_at,
               userId!,
             );
+            invalidate(["/notifications/count", "/dashboard"]);
+          } else if (event.type === "case.message")
+            invalidate(["/cases/" + event.case_id + "/messages"]);
           else if (event.type === "chat.title")
             renameChat(event.chat_id, event.title, event.title_status);
           else if (event.type === "invalidate") {
@@ -187,27 +191,21 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     </Connection.Provider>
   );
 }
+/** Quiet when live; visible with a reconnect action when updates are interrupted. */
 export function ConnectionStatus() {
   const state = useConnection();
   const reload = useCallback(
     () => window.dispatchEvent(new Event("online")),
     [],
   );
+  if (state === "live" || state === "connecting")
+    return <span className="sr-only" role="status">{state === "live" ? "Live updates on" : "Connecting"}</span>;
   return (
-    <span className={"lm-connection " + state} role="status" aria-live="polite">
-      <span aria-hidden="true" />
-      {state === "live"
-        ? "Live"
-        : state === "offline"
-          ? "Offline"
-          : state === "connecting"
-            ? "Connecting…"
-            : "Reconnecting…"}
-      {(state === "offline" || state === "reconnecting") && (
-        <button type="button" onClick={reload}>
-          Reconnect
-        </button>
-      )}
+    <span className="lm-status" data-state={state} role="status" aria-live="polite">
+      {state === "offline" ? "Offline" : "Reconnecting…"}
+      <button type="button" className="lm-link" onClick={reload}>
+        Retry
+      </button>
     </span>
   );
 }

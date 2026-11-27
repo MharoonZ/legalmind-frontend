@@ -13,8 +13,6 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { api, ApiError, type User } from "@/lib/platform";
 import { clearPlatformCache } from "@/lib/platform-cache";
-import { ThemeToggle } from "./theme";
-import { NotificationCount } from "./workflow-ui";
 
 type SessionState = {
   user: User | null;
@@ -23,6 +21,14 @@ type SessionState = {
   logout: () => Promise<void>;
 };
 const Session = createContext<SessionState | null>(null);
+/** Non-sensitive layout hint so signed-in pages reserve the sidebar before the session check. */
+function hint(signedIn: boolean) {
+  try {
+    if (signedIn) localStorage.setItem("legalmind-auth", "1");
+    else localStorage.removeItem("legalmind-auth");
+    document.documentElement.toggleAttribute("data-auth", signedIn);
+  } catch {}
+}
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,6 +52,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const next = await api<User>("/auth/me");
         if (version !== generation.current) return userRef.current;
         if (userRef.current?.id !== next.id) clearPlatformCache();
+        hint(true);
         userRef.current = next;
         setUser(next);
         return next;
@@ -56,6 +63,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           error.status === 401
         ) {
           if (userRef.current) clearPlatformCache();
+          hint(false);
           userRef.current = null;
           setUser(null);
         }
@@ -87,6 +95,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       inFlight.current = null;
       setLoading(false);
       clearPlatformCache();
+      hint(false);
       userRef.current = null;
       setUser(null);
       router.refresh();
@@ -121,6 +130,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     generation.current++;
     inFlight.current = null;
     clearPlatformCache();
+    hint(false);
     userRef.current = null;
     setUser(null);
     sessionStorage.removeItem("legalmind-guest");
@@ -140,105 +150,6 @@ export function useSession() {
   if (!s) throw new Error("Session provider missing");
   return s;
 }
-export function Header() {
-  const { user, logout } = useSession();
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
-  const path = usePathname();
-  const header = useRef<HTMLElement>(null);
-  const legacy = path === "/inspect" || path.startsWith("/admin/ingest");
-  useEffect(() => {
-    const node = header.current;
-    if (!node) return;
-    const observer = new ResizeObserver(() =>
-      document.documentElement.style.setProperty(
-        "--lm-header-height",
-        node.getBoundingClientRect().height + "px",
-      ),
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [legacy]);
-  if (legacy) return null;
-  return (
-    <>
-      <header className="lm-header" ref={header}>
-        <Link className="lm-brand" href="/" onClick={() => setOpen(false)}>
-          LegalMind<span>✦</span>
-        </Link>
-        <ThemeToggle />
-        <button
-          className="lm-menu"
-          aria-expanded={open}
-          aria-controls="main-nav"
-          onClick={() => setOpen(!open)}
-        >
-          Menu
-        </button>
-        <nav
-          id="main-nav"
-          className={open ? "open" : ""}
-          aria-label="Main navigation"
-        >
-          {[
-            ["/ask", "Ask AI"],
-            ["/wakeels", "Find a Wakeel"],
-            ...(user
-              ? [
-                  ["/dashboard", "Dashboard"],
-                  ["/messages", "Messages"],
-                  ["/agreements", "Agreements"],
-                  ["/cases", "Cases"],
-                  ["/notifications", "Notifications"],
-                ]
-              : []),
-          ].map(([href, title]) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={path === href ? "page" : undefined}
-              onClick={() => setOpen(false)}
-            >
-              {title}
-              {href === "/notifications" && user && <NotificationCount />}
-            </Link>
-          ))}
-          {user ? (
-            <>
-              <Link href="/profile" onClick={() => setOpen(false)}>
-                {user.name.split(" ")[0]}
-              </Link>
-              <button
-                className="lm-link"
-                onClick={() => void logout().catch((e) => setError(e.message))}
-              >
-                Log out
-              </button>
-            </>
-          ) : (
-            <>
-              <Link href="/login" onClick={() => setOpen(false)}>
-                Log in
-              </Link>
-              <Link
-                className="lm-button small"
-                href="/register"
-                onClick={() => setOpen(false)}
-              >
-                Get started
-              </Link>
-            </>
-          )}
-        </nav>
-      </header>
-      {error && (
-        <p role="alert" className="lm-error">
-          {error}
-        </p>
-      )}
-    </>
-  );
-}
 export function Private({
   children,
   role,
@@ -255,15 +166,27 @@ export function Private({
   }, [loading, user, path, router]);
   if (loading || !user)
     return (
-      <p className="lm-loading" role="status">
-        Checking your session…
-      </p>
+      <div className="lm-page" role="status" aria-label="Checking your session">
+        <div className="lm-stack loose">
+          <span className="lm-skeleton title" />
+          <span className="lm-skeleton block" />
+          <span className="lm-skeleton block" style={{ height: 200 }} />
+        </div>
+      </div>
     );
   if (role && user.role !== role)
     return (
-      <div className="lm-empty">
-        <h1>Access restricted</h1>
-        <Link href="/dashboard">Return to your dashboard</Link>
+      <div className="lm-page narrow">
+        <div className="lm-card lm-empty" role="alert">
+          <h2>You do not have permission to view this page</h2>
+          <p>
+            This area is available to {role === "user" ? "client" : role}{" "}
+            accounts.
+          </p>
+          <Link className="lm-button secondary" href="/dashboard">
+            Return to your dashboard
+          </Link>
+        </div>
       </div>
     );
   return <div key={user.id}>{children}</div>;

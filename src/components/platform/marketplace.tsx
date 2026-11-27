@@ -486,3 +486,4 @@ export function Dashboard() {
     </>
   );
 }
+export function HireForm(_props: { wakeelId: string }) { return null; }

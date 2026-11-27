@@ -1,0 +1,107 @@
+/* LegalMind design tokens. Every colour, radius, shadow and duration used by the
+   product is defined here; components never hard-code values. */
+:root {
+  color-scheme: light;
+  /* Neutrals: warm paper and graphite */
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --surface-2: #f3f3ef;
+  --surface-3: #eaeae5;
+  --border: #e2e1db;
+  --border-strong: #cfcdc5;
+  --text: #191c22;
+  --text-2: #4b5260;
+  --text-3: #737a87;
+  /* Brand: ink navy, with brass reserved for small marks */
+  --primary: #1f3a5f;
+  --primary-hover: #172d4b;
+  --primary-soft: #e9eef5;
+  --primary-text: #1f3a5f;
+  --on-primary: #ffffff;
+  --accent: #9a6b1f;
+  --accent-soft: #f6efe1;
+  /* Status */
+  --success: #17633f;
+  --success-soft: #e6f2eb;
+  --warning: #8a5a0b;
+  --warning-soft: #faf0d9;
+  --danger: #a12a25;
+  --danger-soft: #fbeceb;
+  --info: #235a8c;
+  --info-soft: #e8f0f8;
+  --focus: #3b74c4;
+  /* Shape */
+  --radius-s: 4px;
+  --radius: 6px;
+  --radius-l: 10px;
+  --shadow-1: 0 1px 2px rgb(20 24 32 / 5%);
+  --shadow-2: 0 4px 14px rgb(20 24 32 / 7%), 0 1px 2px rgb(20 24 32 / 5%);
+  --shadow-3: 0 18px 48px rgb(20 24 32 / 16%), 0 2px 6px rgb(20 24 32 / 8%);
+  /* Type */
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Motion */
+  --fast: 120ms;
+  --base: 180ms;
+  --slow: 260ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Layout */
+  --sidebar: 244px;
+  --topbar: 56px;
+  --page: 1180px;
+
+  /* Aliases consumed by the retained corpus tools. */
+  --lm-surface: var(--surface);
+  --lm-surface-muted: var(--surface-2);
+  --lm-tint: var(--primary-soft);
+  --lm-ink: var(--text);
+  --lm-muted: var(--text-2);
+  --lm-border: var(--border);
+  --lm-green: var(--primary);
+  --lm-gold: var(--accent);
+  --lm-error: var(--danger);
+  --lm-error-bg: var(--danger-soft);
+  --lm-warning: var(--warning);
+  --lm-warning-bg: var(--warning-soft);
+  --lm-info: var(--info);
+  --lm-info-bg: var(--info-soft);
+  --lm-on-primary: var(--on-primary);
+  --lm-paper: var(--bg);
+  --paper: var(--bg);
+  --ink: var(--text);
+  --muted: var(--text-2);
+  --green: var(--primary);
+  --line: var(--border);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1116;
+  --surface: #151920;
+  --surface-2: #1b2029;
+  --surface-3: #232a35;
+  --border: #272e3a;
+  --border-strong: #38414f;
+  --text: #e8eaef;
+  --text-2: #aab2c0;
+  --text-3: #808a9a;
+  --primary: #3566a3;
+  --primary-hover: #3f74b7;
+  --primary-soft: #1a2738;
+  --primary-text: #9dc0ee;
+  --on-primary: #ffffff;
+  --accent: #d3a960;
+  --accent-soft: #2b2416;
+  --success: #6cc79a;
+  --success-soft: #13271d;
+  --warning: #e3b765;
+  --warning-soft: #2c2413;
+  --danger: #f09a94;
+  --danger-soft: #311a19;
+  --info: #8fbdea;
+  --info-soft: #16263a;
+  --focus: #7fb0f0;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-2: 0 4px 14px rgb(0 0 0 / 35%);
+  --shadow-3: 0 18px 48px rgb(0 0 0 / 55%);
+}

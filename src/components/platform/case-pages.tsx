@@ -452,3 +452,5 @@ function UpdateForm({
     </Form>
   );
 }
+export function CaseWizard(_props: { relationshipId?: string; caseId?: string }) { return null; }
+export function CaseDetail(_props: { id: string }) { return null; }
