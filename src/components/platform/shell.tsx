@@ -74,6 +74,7 @@ export const NAVIGATION: Record<string, NavGroup[]> = {
       items: [
         { href: "/dashboard", label: "Dashboard", icon: "home" },
         { href: "/admin", label: "Administration", icon: "shield" },
+        { href: "/admin/library", label: "Legal library", icon: "book" },
         ASSISTANT,
       ],
     },
@@ -88,6 +89,8 @@ const starts = (path: string, list: string[]) =>
   list.some((item) => path === item || path.startsWith(item + "/"));
 
 function isCurrent(path: string, href: string) {
+  // The legal library lives under /admin but has its own navigation entry.
+  if (href === "/admin" && isCurrent(path, "/admin/library")) return false;
   return path === href || path.startsWith(href + "/");
 }
 

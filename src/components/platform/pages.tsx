@@ -41,6 +41,8 @@ const Notifications = screen(() => import("./management").then((m) => m.Notifica
 const Profile = screen(() => import("./management").then((m) => m.Profile));
 const Settings = screen(() => import("./management").then((m) => m.Settings));
 const Administration = screen(() => import("./management").then((m) => m.Administration));
+const Library = screen(() => import("./library").then((m) => m.Library));
+const LibraryDocumentPage = screen(() => import("./library-document").then((m) => m.LibraryDocumentPage));
 
 export default function PlatformPage({ path }: { path: string[] }) {
   const { user, loading } = useSession();
@@ -106,7 +108,8 @@ export default function PlatformPage({ path }: { path: string[] }) {
   else if (page === "admin") {
     role = "admin";
     width = "wide";
-    content = <Administration />;
+    content =
+      id === "library" ? third ? <LibraryDocumentPage key={third} id={third} /> : <Library /> : <Administration />;
   }
   return (
     <Private role={role}>

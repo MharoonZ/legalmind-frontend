@@ -30,6 +30,7 @@ function valid(path: string[]) {
   const uuid = (value?: string) => Boolean(value && UUID.test(value));
   if (!(name in TITLES)) return false;
   if (path.length === 1) return name !== "hire";
+  if (name === "admin" && id === "library") return path.length === 2 || (path.length === 3 && uuid(third));
   if (path.length === 2) {
     if (name === "hire") return uuid(id);
     if (name === "agreements" && ["create", "invite", "invitations"].includes(id)) return true;

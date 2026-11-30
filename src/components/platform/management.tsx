@@ -745,7 +745,15 @@ export function Administration() {
     });
   return (
     <>
-      <PageHeader title="Administration" subtitle="Verify professionals, manage accounts and oversee platform activity." />
+      <PageHeader
+        title="Administration"
+        subtitle="Verify professionals, manage accounts and oversee platform activity."
+        actions={
+          <Button variant="secondary" icon="book" href="/admin/library">
+            Legal library
+          </Button>
+        }
+      />
       <Tabs
         label="Administration sections"
         value={tab}
