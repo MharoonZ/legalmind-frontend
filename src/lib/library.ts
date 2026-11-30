@@ -151,7 +151,7 @@ export type Overview = {
   active_publication: { id: string; name: string; chunk_count: number; law_count: number; activated_at: string } | null;
   recent: Job[];
   failures: Job[];
-  batches: { id: string; documents: number; created_at: string }[];
+  batches: { id: string; documents: number; created_at: string; finished: number; moving: number; needs_review: number; failed: number }[];
 };
 
 export type PublishJob = {

@@ -62,6 +62,7 @@
 .lib-chunk pre { margin: 0; padding: 12px 14px; border-top: 1px solid var(--border); font: 13px/1.6 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius); }
 .lib-finding { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; }
 .lib-finding:last-child { border-bottom: 0; }
+.lm-list-main > .lm-progress { display: block; margin-top: 6px; max-width: 420px; }
 .lib-error { font-family: var(--font-mono); font-size: 12px; color: var(--danger); overflow-wrap: anywhere; white-space: pre-wrap; }
 .lib-check-cell { width: 34px; }
 .lib-check-cell input { width: 16px; height: 16px; accent-color: var(--primary); }

@@ -230,6 +230,29 @@ function OverviewTab({ data, show, reload }: { data: Overview; show: (f: Partial
           )}
         </Card>
       </div>
+      {data.batches.length > 0 && (
+        <Card title="Recent bulk uploads" flush>
+          <div className="lm-list">
+            {data.batches.map((b) => (
+              <button key={b.id} className="lm-list-item" onClick={() => show({ batch: b.id })}>
+                <span className="lm-list-main">
+                  <span className="lm-list-title">{count(b.documents, "document")} · {date(b.created_at)}</span>
+                  <span className="lm-list-meta">
+                    {b.finished} processed
+                    {b.moving ? ` · ${b.moving} in progress` : ""}
+                    {b.needs_review ? ` · ${b.needs_review} to review` : ""}
+                    {b.failed ? ` · ${b.failed} failed` : ""}
+                  </span>
+                  <span className="lm-progress" data-tone={b.finished === b.documents ? "success" : undefined} role="progressbar" aria-label="Documents processed" aria-valuenow={b.finished} aria-valuemin={0} aria-valuemax={b.documents}>
+                    <i style={{ width: `${(b.finished / b.documents) * 100}%` }} />
+                  </span>
+                </span>
+                <Icon name="chevronRight" size={16} />
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
       <div className="lm-cols-2">
         <Card title="Recent activity" flush>
           <JobList jobs={data.recent} empty="Nothing has been processed yet" />
