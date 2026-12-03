@@ -26,12 +26,14 @@ import {
   DataState,
   Dialog,
   EmptyState,
+  ErrorState,
   Field,
   Form,
   KeyValue,
   Menu,
   PageHeader,
   SearchInput,
+  Skeleton,
   Tabs,
   Timeline,
   optional,
@@ -499,13 +501,15 @@ type Revision = {
   content_sha256: string | null;
   job: { status: string; error_message: string | null } | null;
   provisions: { id: string; parent_id: string | null; kind: string; label: string | null; heading: string | null; source_status: string | null; text_length: number }[];
-  check: { hard_blockers: string[]; can_approve: boolean; findings: Finding[]; error_count: number; warning_count: number; page_review: { filename: string; page_index: number; outcome: string }[]; content_sha256: string | null };
 };
+type Check = { hard_blockers: string[]; can_approve: boolean; findings: Finding[]; error_count: number; warning_count: number; page_review: { filename: string; page_index: number; outcome: string }[]; content_sha256: string | null };
 type Provision = { kind: string; label: string | null; heading: string | null; own_text: string; source_status: string | null; spans: { page_index: number; mapping_quality: string }[] };
 
 function StructureTab({ d, act, busy, reload }: { d: DocumentDetail; act: Act; busy: string | null; reload: () => Promise<void> }) {
   const [revisionId, setRevisionId] = useState(d.revision_id || "");
   const result = useLive<Revision>(revisionId ? `/admin/corpus/revisions/${revisionId}` : null);
+  // The audit is the slower read, so the provisions appear without waiting for it.
+  const audit = useLive<Check>(revisionId ? `/admin/corpus/revisions/${revisionId}/check` : null);
   const [open, setOpen] = useState<string | null>(null);
   const [deciding, setDeciding] = useState<"approve" | "reject" | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -522,7 +526,8 @@ function StructureTab({ d, act, busy, reload }: { d: DocumentDetail; act: Act; b
         for (const p of r.provisions) depth.set(p.id, p.parent_id ? (depth.get(p.parent_id) ?? 0) + 1 : 0);
         const latest = r.id === d.revision_id;
         const draft = r.review_state === "draft" && r.job?.status === "completed";
-        const issues = r.check.findings.length + r.check.page_review.length;
+        const check = audit.data;
+        const issues = check ? check.findings.length + check.page_review.length : 0;
         return (
           <div className="lm-stack">
             <div className="lm-row between">
@@ -537,12 +542,12 @@ function StructureTab({ d, act, busy, reload }: { d: DocumentDetail; act: Act; b
                   <span className="lm-strong">Revision {r.revision_number}</span>
                 )}
                 <Badge tone={r.review_state === "approved" ? "success" : r.review_state === "rejected" ? "danger" : "warning"}>{r.review_state}</Badge>
-                <span className="lm-small lm-subtle">{r.provisions.length} provisions · {r.check.error_count} errors · {r.check.warning_count} warnings</span>
+                <span className="lm-small lm-subtle">{r.provisions.length} provisions · {check ? `${check.error_count} errors · ${check.warning_count} warnings` : audit.error ? "audit not loaded" : "running the audit…"}</span>
               </span>
               {latest && draft && d.actions.includes("approve_structure") && (
                 <span className="lm-row">
                   <Button variant="danger" size="small" onClick={() => setDeciding("reject")}>Reject</Button>
-                  <Button size="small" icon="check" disabled={!r.check.can_approve} onClick={() => { setAcknowledged(false); setDeciding("approve"); }}>Approve structure</Button>
+                  <Button size="small" icon="check" disabled={!check?.can_approve} onClick={() => { setAcknowledged(false); setDeciding("approve"); }}>Approve structure</Button>
                 </span>
               )}
               {latest && d.actions.includes("rebuild_structure") && r.review_state !== "draft" && (
@@ -550,9 +555,9 @@ function StructureTab({ d, act, busy, reload }: { d: DocumentDetail; act: Act; b
               )}
             </div>
             {r.job?.status === "failed" && <Alert tone="danger" title="Parsing failed"><span className="lib-error">{r.job.error_message}</span></Alert>}
-            {r.check.hard_blockers.length > 0 && r.review_state === "draft" && (
+            {check && check.hard_blockers.length > 0 && r.review_state === "draft" && (
               <Alert tone="danger" title="This draft cannot be approved yet">
-                {r.check.hard_blockers.join(" ")} Corrections are made on the source pages; then rebuild the structure.
+                {check.hard_blockers.join(" ")} Corrections are made on the source pages; then rebuild the structure.
               </Alert>
             )}
             <div className="lm-cols-2">
@@ -573,16 +578,24 @@ function StructureTab({ d, act, busy, reload }: { d: DocumentDetail; act: Act; b
               </Card>
               <div className="lm-stack">
                 {open && <ProvisionCard revisionId={r.id} provisionId={open} />}
-                <Card title={`Audit findings (${issues})`} flush>
-                  {issues ? (
+                <Card title={check ? `Audit findings (${issues})` : "Audit findings"} flush>
+                  {!check ? (
+                    audit.error ? (
+                      <ErrorState message={audit.error} onRetry={audit.reload} />
+                    ) : (
+                      <div style={{ padding: 16 }} role="status" aria-label="Running the audit">
+                        <Skeleton rows={3} />
+                      </div>
+                    )
+                  ) : issues ? (
                     <div>
-                      {r.check.page_review.map((p) => (
+                      {check.page_review.map((p) => (
                         <div className="lib-finding" key={p.filename + p.page_index}>
                           <Badge tone="warning">Page</Badge>
                           <span>{p.filename} page {p.page_index}: {p.outcome.replaceAll("_", " ")}</span>
                         </div>
                       ))}
-                      {r.check.findings.map((f, index) => (
+                      {check.findings.map((f, index) => (
                         <div className="lib-finding" key={index}>
                           <Badge tone={f.severity === "error" ? "danger" : "warning"}>{f.severity === "error" ? "Error" : "Warning"}</Badge>
                           <span>{f.message}<span className="lm-tiny lm-subtle"> · {f.code.replaceAll("_", " ")}</span></span>
@@ -600,10 +613,9 @@ function StructureTab({ d, act, busy, reload }: { d: DocumentDetail; act: Act; b
                 submit="Approve"
                 onCancel={() => setDeciding(null)}
                 onSubmit={async (form) => {
-                  await api(`/admin/corpus/revisions/${r.id}/approve`, { expected_content_sha256: r.check.content_sha256, reason: text(form, "reason"), acknowledge_findings: acknowledged });
+                  await api(`/admin/corpus/revisions/${r.id}/approve`, { expected_content_sha256: check?.content_sha256, reason: text(form, "reason"), acknowledge_findings: acknowledged });
                   setDeciding(null);
-                  await result.reload();
-                  await reload();
+                  await Promise.all([result.reload(), audit.reload(), reload()]);
                 }}
               >
                 {issues > 0 && (
@@ -624,8 +636,7 @@ function StructureTab({ d, act, busy, reload }: { d: DocumentDetail; act: Act; b
               reason={{ label: "What is wrong with it", required: true, minLength: 10 }}
               onConfirm={async (reason) => {
                 await api(`/admin/corpus/revisions/${r.id}/reject`, { reason });
-                await result.reload();
-                await reload();
+                await Promise.all([result.reload(), audit.reload(), reload()]);
               }}
             >
               The draft is kept for the record but never chunked. Correct the source pages, then rebuild the structure.

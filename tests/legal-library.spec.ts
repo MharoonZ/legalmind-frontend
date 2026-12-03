@@ -109,3 +109,24 @@ test("a failed stage shows its error and can be retried from the document", asyn
   await page.locator("#main").getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("Embeddings: queued")).toBeVisible();
 });
+
+test("the provisions appear before the slower audit has finished", async ({ page }) => {
+  const draft = doc(5, "The Brick Kilns Act, 2016", "structure", "needs_review", { review_state: "draft", chunk_set_id: null, chunk_count: null, embedded_count: 0 });
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await mock(page, {
+    [`/admin/corpus/documents/${draft.id}`]: (route) => route.fulfill({ json: { ...draft, actions: ["edit", "approve_structure", "reject_structure"], files: [], revisions: [], history: [], embedding_profile: { name: "bge-m3-v1", model: "BAAI/bge-m3", dimension: 1024 } } }),
+    [`/admin/corpus/revisions/${draft.revision_id}`]: (route) => route.fulfill({ json: { id: draft.revision_id, revision_number: 1, review_state: "draft", content_sha256: "a".repeat(64), job: { status: "completed", error_message: null }, provisions: [{ id: ID(6), parent_id: null, kind: "section", label: "1", heading: "Short title", source_status: null, text_length: 40 }] } }),
+    [`/admin/corpus/revisions/${draft.revision_id}/check`]: async (route) => {
+      await held;
+      return route.fulfill({ json: { hard_blockers: [], can_approve: true, findings: [{ code: "source_page_needs_review", severity: "error", message: "Page 3 needs source inspection.", reference_path: null }], error_count: 1, warning_count: 0, page_review: [], content_sha256: "a".repeat(64) } });
+    },
+  });
+  await page.goto(`/admin/library/${draft.id}#structure`);
+  await expect(page.getByText("Short title")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Running the audit" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve structure" })).toBeDisabled();
+  release();
+  await expect(page.getByText("Page 3 needs source inspection.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve structure" })).toBeEnabled();
+});

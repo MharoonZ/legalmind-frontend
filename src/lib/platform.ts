@@ -492,13 +492,20 @@ export function errorMessage(error: unknown, fallback?: string) {
   return fallback || STATUS_MESSAGES[0];
 }
 const REQUEST_TIMEOUT = 30_000;
+// Legal-library reviews read a whole law's audit from the database. On a distant
+// database that can pass thirty seconds, so these calls wait almost as long as
+// the server-side proxy does (90 s) instead of giving up first.
+const LIBRARY_PREFIX = "/admin/corpus/";
+const LIBRARY_TIMEOUT = 85_000;
 export async function api<T>(
   path: string,
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
   const upload = body instanceof FormData;
-  const timeout = AbortSignal.timeout(upload ? 120_000 : REQUEST_TIMEOUT);
+  const timeout = AbortSignal.timeout(
+    upload ? 120_000 : path.startsWith(LIBRARY_PREFIX) ? LIBRARY_TIMEOUT : REQUEST_TIMEOUT,
+  );
   let response: Response;
   try {
     response = await fetch("/api/platform" + path, {
