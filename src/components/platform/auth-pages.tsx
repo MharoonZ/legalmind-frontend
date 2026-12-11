@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { api, ApiError, errorMessage, type User } from "@/lib/platform";
+import { api, ApiError, errorMessage, safeNext, type User } from "@/lib/platform";
 import { useSession } from "./session";
 import { Icon, Logo, type IconName } from "./icons";
 import {
@@ -125,11 +125,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             const next = new URLSearchParams(window.location.search).get(
               "next",
             );
-            router.replace(
-              next && /^\/(?!\/)/.test(next) && !next.includes("\\")
-                ? next
-                : "/dashboard",
-            );
+            router.replace(safeNext(next, window.location.origin));
           }}
         >
           {register && (

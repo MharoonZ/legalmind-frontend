@@ -217,8 +217,9 @@ export function Agreements() {
   if (q) query.set("q", q);
   if (kind) query.set("kind", kind);
   if (status) query.set("status", status);
+  const filters = query.toString();
   const agreements = useData<Agreement[]>(
-    "/agreements" + (query.size ? "?" + query : ""),
+    "/agreements" + (filters ? "?" + filters : ""),
   );
   const requests = useData<Preparation[]>("/preparations");
   const drafts = useData<DraftRow[]>(wakeel ? "/agreement-drafts" : null);

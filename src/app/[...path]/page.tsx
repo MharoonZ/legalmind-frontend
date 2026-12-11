@@ -28,7 +28,7 @@ const TITLES: Record<string, string> = {
 function valid(path: string[]) {
   const [name, id, third, fourth] = path;
   const uuid = (value?: string) => Boolean(value && UUID.test(value));
-  if (!(name in TITLES)) return false;
+  if (!Object.prototype.hasOwnProperty.call(TITLES, name)) return false;
   if (path.length === 1) return name !== "hire";
   if (name === "admin" && id === "library") return path.length === 2 || (path.length === 3 && uuid(third));
   if (path.length === 2) {
@@ -54,7 +54,7 @@ export default async function Page({ params }: { params: Promise<{ path: string[
 export async function generateMetadata({ params }: { params: Promise<{ path: string[] }> }): Promise<Metadata> {
   const { path } = await params;
   return {
-    title: (TITLES[path[0]] || "Workspace") + " | LegalMind",
+    title: ((Object.prototype.hasOwnProperty.call(TITLES, path[0]) && TITLES[path[0]]) || "Workspace") + " | LegalMind",
     // Only the public entry pages are indexable; everything else is private.
     robots: !["ask", "wakeels"].includes(path[0]) || path.length > 1 ? { index: false, follow: false } : undefined,
   };

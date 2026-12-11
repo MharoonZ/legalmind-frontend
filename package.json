@@ -9,6 +9,7 @@
     "start": "next start --hostname localhost --port 3000",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "test:unit": "node scripts/browser-tests.mjs test --config playwright.unit.config.ts",
     "test:setup": "node scripts/browser-tests.mjs install chromium --only-shell",
     "test": "node scripts/browser-tests.mjs test",
     "test:e2e": "node scripts/browser-tests.mjs test",

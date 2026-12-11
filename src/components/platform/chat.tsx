@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, type Chat, type ChatMessage } from "@/lib/platform";
+import { api, guestAskError, type Chat, type ChatMessage } from "@/lib/platform";
 import type { AskResponse } from "@/lib/ask";
 import { safeSourceUrl } from "@/lib/source-url";
 import { useSession } from "./session";
@@ -153,8 +153,9 @@ export function ChatPage({ id }: { id?: string }) {
   }
   async function saveGuest(navigate = true) {
     const created = await api<Chat>("/chats/import", {
+      // The server compares each question with its own normalised echo, so send that echo.
       messages: messages.map(({ question, response }) => ({
-        question,
+        question: response.question || question,
         response,
       })),
     });
@@ -201,11 +202,9 @@ export function ChatPage({ id }: { id?: string }) {
           body: JSON.stringify({ question: q, history }),
           signal: controller.signal,
         });
-        const result = await response.json();
-        if (!response.ok && result.status !== "service_unavailable")
-          throw new Error(
-            result.detail || "Unable to get an answer. Please retry.",
-          );
+        const result = await response.json().catch(() => null);
+        if (!result || (!response.ok && result.status !== "service_unavailable"))
+          throw new Error(guestAskError(response.status, result?.detail));
         if (result.status === "service_unavailable")
           throw new Error(
             result.answer || "The answer service is temporarily unavailable.",

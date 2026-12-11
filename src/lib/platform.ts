@@ -484,6 +484,18 @@ export function statusMessage(status: number) {
     (status >= 500 ? STATUS_MESSAGES[500] : STATUS_MESSAGES[400])
   );
 }
+/** A readable sentence for a failed guest question; `detail` may be text, a list of field issues or missing. */
+export function guestAskError(status: number, detail: unknown) {
+  if (typeof detail === "string" && detail && !GENERIC_DETAILS.has(detail))
+    return detail;
+  if (Array.isArray(detail)) {
+    const message = String(detail[0]?.msg || "").replace(/^Value error, /, "");
+    if (message) return message.endsWith(".") ? message : message + ".";
+  }
+  return status === 429
+    ? STATUS_MESSAGES[429]
+    : "Unable to get an answer. Please retry.";
+}
 /** Any thrown value -> a sentence that is safe and useful to display. */
 export function errorMessage(error: unknown, fallback?: string) {
   if (error instanceof ApiError) return error.message;
@@ -497,22 +509,55 @@ const REQUEST_TIMEOUT = 30_000;
 // the server-side proxy does (90 s) instead of giving up first.
 const LIBRARY_PREFIX = "/admin/corpus/";
 const LIBRARY_TIMEOUT = 85_000;
+// An answer may take the backend its full 60 s budget and is saved when it
+// finishes, so the browser must not give up on it after thirty seconds.
+const ANSWER_PATH = /^\/chats\/[^/]+\/ask$/;
+export function requestTimeout(path: string, upload = false) {
+  if (upload) return 120_000;
+  return path.startsWith(LIBRARY_PREFIX) || ANSWER_PATH.test(path)
+    ? LIBRARY_TIMEOUT
+    : REQUEST_TIMEOUT;
+}
+/** One signal that aborts when any input aborts; `AbortSignal.any` is missing in Safari before 17.4. */
+export function anySignal(signals: AbortSignal[]): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any(signals);
+  const controller = new AbortController();
+  for (const signal of signals) {
+    if (signal.aborted) {
+      controller.abort(signal.reason);
+      break;
+    }
+    signal.addEventListener("abort", () => controller.abort(signal.reason), {
+      once: true,
+    });
+  }
+  return controller.signal;
+}
+/** The page to open after signing in: `next` only when it stays on this site. */
+export function safeNext(next: string | null, origin: string, fallback = "/dashboard") {
+  if (!next || !next.startsWith("/")) return fallback;
+  try {
+    // Parse it the way the browser will, so "/\t/other.site" cannot pass as a path.
+    const url = new URL(next, origin);
+    return url.origin === origin ? url.pathname + url.search + url.hash : fallback;
+  } catch {
+    return fallback;
+  }
+}
 export async function api<T>(
   path: string,
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
   const upload = body instanceof FormData;
-  const timeout = AbortSignal.timeout(
-    upload ? 120_000 : path.startsWith(LIBRARY_PREFIX) ? LIBRARY_TIMEOUT : REQUEST_TIMEOUT,
-  );
+  const timeout = AbortSignal.timeout(requestTimeout(path, upload));
   let response: Response;
   try {
     response = await fetch("/api/platform" + path, {
       method: body === undefined ? "GET" : "POST",
       credentials: "same-origin",
       cache: "no-store",
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      signal: signal ? anySignal([signal, timeout]) : timeout,
       headers: upload
         ? { "X-LegalMind-Client": "web" }
         : { "Content-Type": "application/json", "X-LegalMind-Client": "web" },
